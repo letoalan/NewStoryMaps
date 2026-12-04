@@ -5,6 +5,7 @@
 import React from 'react';
 import { Block } from '../../../types/project';
 import { ResolvedVisualStyle } from '../../../types/theme';
+import { WysiwygText } from '../WysiwygText';
 import { Plus, Trash2 } from 'lucide-react';
 
 interface TableBlockProps {
@@ -53,16 +54,15 @@ export const TableBlock: React.FC<TableBlockProps> = ({ block, onChange, isEdita
             <tr style={{ background: 'var(--surface-3)', borderBottom: '1px solid var(--border)' }}>
               {headers.map((h, ci) => (
                 <th key={ci} style={{ padding: '6px 8px', textAlign: 'left', fontWeight: 600 }}>
-                  {isEditable ? (
-                    <input
-                      type="text"
-                      value={h}
-                      onChange={(e) => updateHeader(ci, e.target.value)}
-                      style={{ width: '100%', height: '22px', fontSize: '11px', fontWeight: 600, background: 'transparent', color: visualStyle?.textColor || 'inherit', border: '1px solid transparent', outline: 'none' }}
-                    />
-                  ) : (
-                    h
-                  )}
+                  <WysiwygText
+                    value={h}
+                    onChange={(val) => updateHeader(ci, val)}
+                    isEditable={isEditable}
+                    singleLine
+                    placeholder="En-tête…"
+                    tagName="span"
+                    style={{ fontSize: '11px', fontWeight: 600, color: visualStyle?.textColor || 'inherit' }}
+                  />
                 </th>
               ))}
               {isEditable && <th style={{ width: '28px' }} />}
@@ -73,16 +73,15 @@ export const TableBlock: React.FC<TableBlockProps> = ({ block, onChange, isEdita
               <tr key={ri} style={{ borderBottom: '1px solid var(--border-soft, #e2e8f0)' }}>
                 {row.map((cell, ci) => (
                   <td key={ci} style={{ padding: '4px 6px' }}>
-                    {isEditable ? (
-                      <input
-                        type="text"
-                        value={cell}
-                        onChange={(e) => updateCell(ri, ci, e.target.value)}
-                        style={{ width: '100%', height: '22px', fontSize: '11px', background: 'transparent', color: visualStyle?.textColor || 'inherit', border: '1px solid transparent', outline: 'none' }}
-                      />
-                    ) : (
-                      cell
-                    )}
+                    <WysiwygText
+                      value={cell}
+                      onChange={(val) => updateCell(ri, ci, val)}
+                      isEditable={isEditable}
+                      singleLine
+                      placeholder="Valeur…"
+                      tagName="span"
+                      style={{ fontSize: '11px', color: visualStyle?.textColor || 'inherit' }}
+                    />
                   </td>
                 ))}
                 {isEditable && (

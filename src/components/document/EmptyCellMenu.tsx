@@ -11,6 +11,7 @@ import {
   getAvailableCatalogItems,
   computeFloatingPalettePosition,
   FloatingPalettePlacement,
+  BlockCatalogItem,
 } from '../../core/blockCatalog';
 import { Type, Heading, Quote, Image, Layers, Table, Map, BookOpen, Bookmark, Compass, ClipboardList, X, LucideIcon } from 'lucide-react';
 
@@ -19,6 +20,7 @@ export interface EmptyCellMenuProps {
   y: number;
   anchorEl?: HTMLElement | null;
   mode?: ProjectMode;
+  customItems?: BlockCatalogItem[];
   title?: string;
   titleLabel?: string;
   onSelectType: (type: BlockType) => void;
@@ -32,11 +34,11 @@ const ICONS_BY_TYPE: Record<BlockType, LucideIcon> = {
 };
 
 export const EmptyCellMenu: React.FC<EmptyCellMenuProps> = ({
-  x, y, anchorEl, mode: propMode, title, titleLabel, onSelectType, onClose,
+  x, y, anchorEl, mode: propMode, customItems, title, titleLabel, onSelectType, onClose,
 }) => {
   const { story } = useStory();
   const effectiveMode = propMode || story?.mode || 'rich-document';
-  const items = getAvailableCatalogItems(effectiveMode);
+  const items = customItems || getAvailableCatalogItems(effectiveMode);
   const headingText = title || titleLabel || `Insérer un bloc · Cellule (${x + 1}, ${y + 1})`;
   const menuRef = useRef<HTMLDivElement>(null);
   const btnRefs = useRef<Array<HTMLButtonElement | null>>([]);

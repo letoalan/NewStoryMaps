@@ -10,6 +10,7 @@ import {
   exportStoryToStandaloneHTML,
   exportStoryToSiteZip,
 } from '../../core/io';
+import { ShareOptimizerPanel } from './ShareOptimizerPanel';
 import { X, Copy, Check, Download, FileCode, Archive } from 'lucide-react';
 
 interface ShareModalProps {
@@ -80,10 +81,12 @@ export const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose }) => {
           </button>
         </div>
 
-        <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px', maxHeight: '78vh', overflowY: 'auto' }}>
+          <ShareOptimizerPanel story={story} />
+
           <div>
             <h3 style={{ fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
-              Publications autonomes
+              Exports rapides standards
             </h3>
             <p style={{ fontSize: '12px', color: 'var(--text-2)', marginBottom: '8px' }}>
               Fichiers consultables directement sans serveur ni dépendance.

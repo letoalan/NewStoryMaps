@@ -11,6 +11,7 @@ import { getBrochurePrintStyles } from './publishStyles';
 import { getBrochureRuntimeScript } from './publishBrochureRuntime';
 import { extractProjectThemeTokens, resolveVisualStyle } from './themeResolver';
 import { renderPublishedHeroHTML } from './heroRenderer';
+import { optimizeStandaloneHTML } from './htmlOptimizer';
 
 export function generateBrochurePrintHTML(story: StoryMap): string {
   const tokens = extractProjectThemeTokens(story);
@@ -65,7 +66,7 @@ export function generateBrochurePrintHTML(story: StoryMap): string {
   const styles = getBrochurePrintStyles(safeAccent, pageOrientation, dims);
   const runtimeScript = getBrochureRuntimeScript(safeAccent);
 
-  return `<!DOCTYPE html>
+  const rawHtml = `<!DOCTYPE html>
 <html lang="fr">
 <head>
     <meta charset="utf-8">
@@ -89,4 +90,5 @@ export function generateBrochurePrintHTML(story: StoryMap): string {
     <script>${runtimeScript}</script>
 </body>
 </html>`;
+  return optimizeStandaloneHTML(rawHtml).html;
 }

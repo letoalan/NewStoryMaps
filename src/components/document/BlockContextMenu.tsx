@@ -7,13 +7,14 @@
 
 import React, { useState, useRef } from 'react';
 import { Block, BlockType, ProjectMode } from '../../types/project';
-import { getAvailableCatalogItems } from '../../core/blockCatalog';
+import { getAvailableCatalogItems, BlockCatalogItem } from '../../core/blockCatalog';
 import { EmptyCellMenu } from './EmptyCellMenu';
 import { ArrowRight, ArrowLeft, ArrowUp, ArrowDown, Minimize2, Copy, Trash2, Link2, Sliders, Edit3, RefreshCw, RotateCcw } from 'lucide-react';
 
 interface BlockContextMenuProps {
   block: Block;
   mode?: ProjectMode;
+  customItems?: BlockCatalogItem[];
   onChangeType: (type: BlockType) => void;
   onExpand: (dir: 'right' | 'down' | 'left' | 'up') => void;
   onShrink: () => void;
@@ -27,6 +28,7 @@ interface BlockContextMenuProps {
 export const BlockContextMenu: React.FC<BlockContextMenuProps> = ({
   block,
   mode = 'rich-document',
+  customItems,
   onChangeType,
   onExpand,
   onShrink,
@@ -38,7 +40,7 @@ export const BlockContextMenu: React.FC<BlockContextMenuProps> = ({
 }) => {
   const [isReplacePaletteOpen, setIsReplacePaletteOpen] = useState(false);
   const replaceBtnRef = useRef<HTMLButtonElement | null>(null);
-  const availableItems = getAvailableCatalogItems(mode);
+  const availableItems = customItems || getAvailableCatalogItems(mode);
 
   return (
     <div
@@ -93,6 +95,7 @@ export const BlockContextMenu: React.FC<BlockContextMenuProps> = ({
           y={block.y}
           anchorEl={replaceBtnRef.current}
           mode={mode}
+          customItems={customItems}
           title="Remplacer le type de bloc"
           onSelectType={(t) => {
             onChangeType(t);

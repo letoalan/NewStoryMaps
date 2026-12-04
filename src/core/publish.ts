@@ -8,6 +8,7 @@ import { sanitizeHTML, escapeAttr } from './sanitize';
 import { extractProjectThemeTokens, resolveVisualStyle } from './themeResolver';
 import { renderPublishedHeroHTML } from './heroRenderer';
 import { buildStoryRuntimeScript } from './publishStoryRuntime';
+import { optimizeStandaloneHTML } from './htmlOptimizer';
 
 export function generateStandaloneHTML(story: StoryMap): string {
   const tokens = extractProjectThemeTokens(story);
@@ -16,13 +17,29 @@ export function generateStandaloneHTML(story: StoryMap): string {
   const isRight = story.appearance?.panelPosition === 'right', isCenter = story.appearance?.panelPosition === 'center';
   const title = story.title || 'StoryMap';
 
-  const cleanStory: StoryMap = { ...story, steps: (story.steps || []).map((s) => ({ ...s, description: sanitizeHTML(s.description || '') })) };
+  const cleanStory: StoryMap = {
+    ...story,
+    steps: (story.steps || []).map((s) => ({
+      ...s,
+      description: sanitizeHTML(s.description || ''),
+      blocks: Array.isArray(s.blocks)
+        ? s.blocks.map((b) => ({
+            ...b,
+            data: {
+              ...b.data,
+              ...(typeof b.data?.text === 'string' ? { text: sanitizeHTML(b.data.text) } : {}),
+              ...(typeof b.data?.caption === 'string' ? { caption: sanitizeHTML(b.data.caption) } : {}),
+            },
+          }))
+        : undefined,
+    })),
+  };
   const storyJson = JSON.stringify(cleanStory).replace(/</g, '\\u003c');
   const heroHtml = cleanStory.hero?.enabled ? renderPublishedHeroHTML(cleanStory.hero, cleanStory.title || '', cleanStory.subtitle || '', cleanStory.brand?.logo || '', 'web-interactive', 'story') : '';
   const panelPosCss = isCenter ? 'left: 50%; transform: translateX(-50%); bottom: 20px; top: auto; max-height: 55vh;' : isRight ? 'top: 20px; right: 20px; left: auto; bottom: 20px;' : 'top: 20px; left: 20px; bottom: 20px;';
   const runtimeScript = buildStoryRuntimeScript(safeAccent);
 
-  return `<!DOCTYPE html>
+  const rawHtml = `<!DOCTYPE html>
 <html lang="fr">
 <head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -59,6 +76,7 @@ ${runtimeScript}
     </script>
 </body>
 </html>`;
+  return optimizeStandaloneHTML(rawHtml).html;
 }
 
 export function extractStoryFromHTML(html: string): StoryMap {

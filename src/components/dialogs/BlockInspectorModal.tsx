@@ -5,12 +5,13 @@
 import React, { useState } from 'react';
 import { Block, BlockType, ProjectMode } from '../../types/project';
 import { BlockVisualOverride, BlockStyleMode } from '../../types/theme';
-import { getAvailableCatalogItems } from '../../core/blockCatalog';
+import { getAvailableCatalogItems, BlockCatalogItem } from '../../core/blockCatalog';
 import { BlockInspectorWebControls } from './BlockInspectorWebControls';
+import { WysiwygText } from '../document/WysiwygText';
 import { X, Sliders, RotateCcw, Check, Link2 } from 'lucide-react';
 
 export interface BlockInspectorModalProps {
-  isOpen: boolean; block: Block | null; mode: ProjectMode; initialTab?: 'content' | 'replace' | 'style';
+  isOpen: boolean; block: Block | null; mode: ProjectMode; customItems?: BlockCatalogItem[]; initialTab?: 'content' | 'replace' | 'style';
   onUpdateData: (id: string, patch: Record<string, unknown>) => void;
   onChangeType: (id: string, newType: BlockType) => void;
   onUpdateStyle: (id: string, override?: BlockVisualOverride) => void;
@@ -18,10 +19,10 @@ export interface BlockInspectorModalProps {
 }
 
 const BlockInspectorContent: React.FC<Omit<BlockInspectorModalProps, 'isOpen' | 'block'> & { block: Block }> = ({
-  block, mode, initialTab, onUpdateData, onChangeType, onUpdateStyle, onResetBlock, onOpenBinding, onClose,
+  block, mode, customItems, initialTab, onUpdateData, onChangeType, onUpdateStyle, onResetBlock, onOpenBinding, onClose,
 }) => {
   const [tab, setTab] = useState<'content' | 'style'>(initialTab === 'style' ? 'style' : 'content');
-  const catalog = getAvailableCatalogItems(mode);
+  const catalog = customItems || getAvailableCatalogItems(mode);
   const ov: BlockVisualOverride = block.styleOverride || { styleMode: 'inherit' };
   const styleMode: BlockStyleMode = ov.styleMode || 'inherit';
 
@@ -57,8 +58,10 @@ const BlockInspectorContent: React.FC<Omit<BlockInspectorModalProps, 'isOpen' | 
 
               {['title', 'text', 'callout', 'legend', 'source'].includes(block.type) && (
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Texte / Contenu éditorial</label>
-                  <textarea className="input" rows={4} style={{ width: '100%', resize: 'vertical', fontFamily: 'inherit' }} value={String(block.data.text || '')} onChange={(e) => onUpdateData(block.id, { text: e.target.value })} />
+                  <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Texte / Contenu éditorial (WYSIWYG)</label>
+                  <div style={{ border: '1px solid var(--border)', borderRadius: '6px', minHeight: '92px', padding: '6px', background: 'var(--surface-2)' }}>
+                    <WysiwygText value={String(block.data.text || '')} onChange={(html) => onUpdateData(block.id, { text: html })} isEditable />
+                  </div>
                 </div>
               )}
 

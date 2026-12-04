@@ -37,12 +37,16 @@ export interface StepMarker {
 }
 
 import type { RouteAnimationConfig } from './theme';
+import type { Block } from './project';
 
 export interface Step {
   id: string;
   title: string;
   description: string;
   media?: StepMedia;
+  blocks?: Block[];
+  gridColumns?: number;
+  gridRows?: number;
   camera: CameraView;
   markers?: StepMarker[];
   activeLayers?: string[];

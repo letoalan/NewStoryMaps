@@ -5,6 +5,7 @@
 import React, { useState } from 'react';
 import { Block } from '../../../types/project';
 import { ResolvedVisualStyle } from '../../../types/theme';
+import { WysiwygText } from '../WysiwygText';
 import { Image as ImageIcon, ChevronLeft, ChevronRight, Upload } from 'lucide-react';
 
 interface MediaBlockProps {
@@ -106,22 +107,30 @@ export const MediaBlock: React.FC<MediaBlockProps> = ({ block, onChange, isEdita
         </div>
       )}
 
-      {isEditable && (
+      {isEditable ? (
         <div style={{ padding: '4px 6px', background: 'rgba(15, 23, 42, 0.08)', borderTop: '1px solid rgba(148, 163, 184, 0.25)', display: 'flex', gap: '6px', alignItems: 'center' }}>
-          <label className="btn btn-ghost btn-xs" style={{ cursor: 'pointer', color: visualStyle?.textColor || 'inherit' }}>
+          <label className="btn btn-ghost btn-xs" style={{ cursor: 'pointer', color: visualStyle?.textColor || 'inherit', flexShrink: 0 }}>
             <Upload size={12} />
             <span>{images.length > 0 ? (block.type === 'gallery' ? 'Ajouter photo' : 'Remplacer') : 'Choisir image'}</span>
             <input type="file" accept="image/*" onChange={handleAddImage} style={{ display: 'none' }} />
           </label>
-          <input
-            type="text"
-            value={caption}
-            placeholder="Légende de la photo…"
-            onChange={(e) => onChange({ caption: e.target.value })}
-            style={{ flex: 1, fontSize: '11px', height: '22px', background: 'rgba(255,255,255,0.2)', color: visualStyle?.textColor || 'inherit', border: '1px solid rgba(148,163,184,0.35)', borderRadius: '4px', padding: '0 6px', outline: 'none' }}
-          />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <WysiwygText
+              value={caption}
+              onChange={(val) => onChange({ caption: val })}
+              isEditable
+              singleLine
+              placeholder="Légende de la photo (WYSIWYG)…"
+              tagName="span"
+              style={{ fontSize: '11px', color: visualStyle?.textColor || 'inherit', background: 'rgba(255,255,255,0.16)', borderRadius: '4px' }}
+            />
+          </div>
         </div>
-      )}
+      ) : caption ? (
+        <div style={{ padding: '4px 6px', fontSize: '11px', color: visualStyle?.mutedTextColor || 'var(--text-2)' }}>
+          <WysiwygText value={caption} onChange={() => {}} isEditable={false} singleLine tagName="span" />
+        </div>
+      ) : null}
     </div>
   );
 };

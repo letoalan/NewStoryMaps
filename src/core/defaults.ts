@@ -9,7 +9,10 @@ export function createNewStep(index: number = 1): Step {
   return {
     id: 'step-' + Math.random().toString(36).substring(2, 9),
     title: `Étape ${index}`,
-    description: '<p>Décrivez cette étape de votre récit ici.</p>',
+    description: '',
+    blocks: [],
+    gridColumns: 4,
+    gridRows: 5,
     camera: {
       center: [2.3522, 48.8566], // Paris
       zoom: 12,

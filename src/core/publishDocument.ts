@@ -9,6 +9,7 @@ import { renderPublishedPageHTML, sanitizePublishedStory } from './publishDocume
 import { getDocumentViewerStyles } from './publishStyles';
 import { getDocumentRuntimeScript } from './publishDocumentRuntime';
 import { extractProjectThemeTokens } from './themeResolver';
+import { optimizeStandaloneHTML } from './htmlOptimizer';
 
 export function generateDocumentHTML(story: StoryMap): string {
   const tokens = extractProjectThemeTokens(story);
@@ -27,7 +28,7 @@ export function generateDocumentHTML(story: StoryMap): string {
   const styles = getDocumentViewerStyles(safeAccent);
   const scriptContent = getDocumentRuntimeScript(pages.length, safeAccent);
 
-  return `<!DOCTYPE html>
+  const rawHtml = `<!DOCTYPE html>
 <html lang="fr">
 <head>
     <meta charset="utf-8">
@@ -65,4 +66,5 @@ export function generateDocumentHTML(story: StoryMap): string {
     <script>${scriptContent}</script>
 </body>
 </html>`;
+  return optimizeStandaloneHTML(rawHtml).html;
 }

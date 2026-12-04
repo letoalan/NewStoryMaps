@@ -8,6 +8,7 @@ import { ResolvedVisualStyle, HeroConfig } from '../../../types/theme';
 import { createThemedHeroSvg } from '../../../core/heroRenderer';
 import { parseVideoEmbedUrl } from '../../../core/videoEmbed';
 import { hexToRgba, isDarkColor } from '../../../core/themeResolver';
+import { WysiwygText } from '../WysiwygText';
 import { Link2, Upload } from 'lucide-react';
 
 interface TextBlockProps {
@@ -22,7 +23,6 @@ interface TextBlockProps {
 
 export const TextBlock: React.FC<TextBlockProps> = ({ block, onChange, isEditable = true, visualStyle, hero, onUpdateHero, subtitle }) => {
   const rawContent = (block.data.text as string) || '';
-  const content = rawContent.replace(/<br\s*\/?>/gi, '\n').replace(/<\/?[^>]+(>|$)/g, '');
   const level = (block.data.level as number) || 2;
   const binding = block.binding;
 
@@ -35,9 +35,7 @@ export const TextBlock: React.FC<TextBlockProps> = ({ block, onChange, isEditabl
   const bodySize = visualStyle?.bodySizePx ? `${visualStyle.bodySizePx}px` : '15px';
   const isDark = isDarkColor(visualStyle?.surfaceBackground || visualStyle?.pageBackground);
 
-  const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement | HTMLInputElement>) => {
-    onChange({ text: e.target.value });
-  };
+  const handleHtmlChange = (html: string) => onChange({ text: html });
 
   const renderBindingBadge = () => {
     if (!binding) return null;
@@ -101,12 +99,26 @@ export const TextBlock: React.FC<TextBlockProps> = ({ block, onChange, isEditabl
             {heroLogo && (
               <img src={heroLogo} alt="Logo" style={{ maxHeight: '42px', maxWidth: '160px', objectFit: 'contain', alignSelf: hero.contentAlign === 'center' ? 'center' : hero.contentAlign === 'right' ? 'flex-end' : 'flex-start', marginBottom: '2px' }} />
             )}
-            {isEditable ? (
-              <input type="text" value={content} placeholder="Nouveau Document" onChange={handleChange} style={{ ...inlineFieldBase, fontFamily: headingFont, fontSize: `${titleSize}px`, fontWeight: 700, color: '#ffffff', textShadow: 'none' }} />
-            ) : (
-              <h1 style={{ margin: 0, fontFamily: headingFont, fontSize: `${titleSize}px`, fontWeight: 700, color: '#ffffff', textShadow: 'none' }}>{content || 'Nouveau Document'}</h1>
+            <WysiwygText
+              value={rawContent || (isEditable ? '' : 'Nouveau Document')}
+              onChange={handleHtmlChange}
+              isEditable={isEditable}
+              singleLine
+              placeholder="Nouveau Document"
+              tagName="h1"
+              style={{ ...inlineFieldBase, fontFamily: headingFont, fontSize: `${titleSize}px`, fontWeight: 700, color: '#ffffff' }}
+            />
+            {(hero.subtitle || subtitle || (isEditable && onUpdateHero)) && (
+              <WysiwygText
+                value={hero.subtitle || subtitle || ''}
+                onChange={(val) => onUpdateHero?.({ subtitle: val })}
+                isEditable={Boolean(isEditable && onUpdateHero)}
+                singleLine
+                placeholder="Sous-titre de couverture (WYSIWYG)…"
+                tagName="p"
+                style={{ fontSize: '13px', color: sec, fontWeight: 600 }}
+              />
             )}
-            {(hero.subtitle || subtitle) && <p style={{ margin: 0, fontSize: '13px', color: sec, textShadow: 'none', fontWeight: 600 }}>{hero.subtitle || subtitle}</p>}
           </div>
           {isEditable && onUpdateHero && (
             <label style={{ position: 'absolute', top: '6px', right: '6px', zIndex: 4, background: 'rgba(15,23,42,0.8)', color: '#fff', border: '1px solid rgba(255,255,255,0.25)', borderRadius: '999px', padding: '2px 8px', fontSize: '10.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -119,17 +131,15 @@ export const TextBlock: React.FC<TextBlockProps> = ({ block, onChange, isEditabl
     return (
       <div style={{ height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '4px 6px', color: txtColor }}>
         {renderBindingBadge()}
-        {isEditable ? (
-          <input
-            type="text" value={content} placeholder={`Titre (Niveau ${level})…`}
-            onChange={handleChange}
-            style={{ ...inlineFieldBase, fontFamily: headingFont, fontSize: level === 1 ? `${titleSize}px` : `${Math.max(16, Math.round(titleSize * 0.72))}px`, fontWeight: 700 }}
-          />
-        ) : (
-          <h2 style={{ margin: 0, fontFamily: headingFont, fontSize: level === 1 ? `${titleSize}px` : `${Math.max(16, Math.round(titleSize * 0.72))}px`, fontWeight: 700, color: txtColor }}>
-            {content || 'Titre vide'}
-          </h2>
-        )}
+        <WysiwygText
+          value={rawContent || (isEditable ? '' : 'Titre vide')}
+          onChange={handleHtmlChange}
+          isEditable={isEditable}
+          singleLine
+          placeholder={`Titre (Niveau ${level})…`}
+          tagName="h2"
+          style={{ ...inlineFieldBase, fontFamily: headingFont, fontSize: level === 1 ? `${titleSize}px` : `${Math.max(16, Math.round(titleSize * 0.72))}px`, fontWeight: 700 }}
+        />
       </div>
     );
   }
@@ -138,15 +148,13 @@ export const TextBlock: React.FC<TextBlockProps> = ({ block, onChange, isEditabl
     return (
       <div style={{ height: '100%', padding: '10px 12px', background: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(255, 255, 255, 0.14)', borderLeft: `4px solid ${accentColor}`, borderRadius: visualStyle?.radiusCss ?? '2px', display: 'flex', flexDirection: 'column', color: txtColor }}>
         {renderBindingBadge()}
-        {isEditable ? (
-          <textarea
-            value={content} placeholder="Texte de l’encadré mis en avant…"
-            onChange={handleChange}
-            style={{ ...inlineFieldBase, height: '100%', minHeight: '42px', resize: 'none', fontStyle: 'normal', fontSize: '13.5px', lineHeight: 1.5, whiteSpace: 'pre-line' }}
-          />
-        ) : (
-          <p style={{ margin: 0, fontStyle: 'normal', color: txtColor, lineHeight: 1.5, whiteSpace: 'pre-line' }}>{content}</p>
-        )}
+        <WysiwygText
+          value={rawContent}
+          onChange={handleHtmlChange}
+          isEditable={isEditable}
+          placeholder="Texte de l’encadré mis en avant…"
+          style={{ ...inlineFieldBase, minHeight: '42px', fontSize: '13.5px', lineHeight: 1.5 }}
+        />
       </div>
     );
   }
@@ -154,16 +162,15 @@ export const TextBlock: React.FC<TextBlockProps> = ({ block, onChange, isEditabl
   if (block.type === 'source' || block.type === 'legend') {
     return (
       <div style={{ height: '100%', display: 'flex', alignItems: 'center', padding: '4px 6px', fontSize: '11.5px', color: mutedColor }}>
-        {isEditable ? (
-          <input
-            type="text" value={content}
-            placeholder={block.type === 'source' ? 'Source : OpenStreetMap…' : 'Légende : Figure 1…'}
-            onChange={handleChange}
-            style={{ ...inlineFieldBase, color: mutedColor, fontSize: '11.5px' }}
-          />
-        ) : (
-          <span style={{ color: mutedColor }}>{content}</span>
-        )}
+        <WysiwygText
+          value={rawContent}
+          onChange={handleHtmlChange}
+          isEditable={isEditable}
+          singleLine
+          placeholder={block.type === 'source' ? 'Source : OpenStreetMap…' : 'Légende : Figure 1…'}
+          tagName="span"
+          style={{ ...inlineFieldBase, color: mutedColor, fontSize: '11.5px' }}
+        />
       </div>
     );
   }
@@ -171,15 +178,13 @@ export const TextBlock: React.FC<TextBlockProps> = ({ block, onChange, isEditabl
   return (
     <div style={{ height: '100%', padding: '4px 6px', display: 'flex', flexDirection: 'column', color: txtColor }}>
       {renderBindingBadge()}
-      {isEditable ? (
-        <textarea
-          value={content} placeholder="Rédigez votre paragraphe de récit…"
-          onChange={handleChange}
-          style={{ ...inlineFieldBase, height: '100%', resize: 'none', lineHeight: 1.55, fontSize: bodySize, whiteSpace: 'pre-line' }}
-        />
-      ) : (
-        <p style={{ margin: 0, lineHeight: 1.6, fontSize: bodySize, color: txtColor, whiteSpace: 'pre-line' }}>{content}</p>
-      )}
+      <WysiwygText
+        value={rawContent}
+        onChange={handleHtmlChange}
+        isEditable={isEditable}
+        placeholder="Rédigez votre paragraphe de récit…"
+        style={{ ...inlineFieldBase, lineHeight: 1.55, fontSize: bodySize }}
+      />
     </div>
   );
 };

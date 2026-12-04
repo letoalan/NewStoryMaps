@@ -85,20 +85,16 @@ export function renderPublishedBlockHTML(
   } else if (b.type === 'callout') {
     content = `${bindingBadge}<div style="padding:10px;background:#f0f9ff;border-left:4px solid ${escapeAttr(effectiveAccent)};border-radius:${escapeAttr(vStyle.radiusCss)};color:${escapeAttr(vStyle.textColor)};">${sanitizeHTML((b.data.text as string) || '')}</div>`;
   } else if (b.type === 'table') {
+    const hdrs = Array.isArray(b.data.headers) ? (b.data.headers as string[]) : null;
     const rows = Array.isArray(b.data.rows) ? (b.data.rows as string[][]) : [['-']];
-    const rowsMarkup = rows
-      .map((r, ri) => {
-        const cells = Array.isArray(r) ? r : [];
-        return `<tr>${cells
-          .map((c) =>
-            ri === 0
-              ? `<th style="border:1px solid #cbd5e1;padding:6px;background:#f8fafc;color:#0f172a;">${sanitizeHTML(String(c ?? ''))}</th>`
-              : `<td style="border:1px solid #cbd5e1;padding:6px;color:${escapeAttr(vStyle.textColor)};">${sanitizeHTML(String(c ?? ''))}</td>`
-          )
-          .join('')}</tr>`;
-      })
-      .join('');
-    content = `${bindingBadge}<table style="width:100%;border-collapse:collapse;font-size:12px;">${rowsMarkup}</table>`;
+    const thCss = 'border:1px solid #cbd5e1;padding:6px;background:#f8fafc;color:#0f172a;text-align:left;';
+    const tdCss = `border:1px solid #cbd5e1;padding:6px;color:${escapeAttr(vStyle.textColor)};`;
+    const headMarkup = hdrs ? `<thead><tr>${hdrs.map((h) => `<th style="${thCss}">${sanitizeHTML(String(h ?? ''))}</th>`).join('')}</tr></thead>` : '';
+    const bodyMarkup = rows.map((r, ri) => {
+      const cells = Array.isArray(r) ? r : [];
+      return `<tr>${cells.map((c) => (!hdrs && ri === 0 ? `<th style="${thCss}">${sanitizeHTML(String(c ?? ''))}</th>` : `<td style="${tdCss}">${sanitizeHTML(String(c ?? ''))}</td>`)).join('')}</tr>`;
+    }).join('');
+    content = `${bindingBadge}<table style="width:100%;border-collapse:collapse;font-size:12px;">${headMarkup}<tbody>${bodyMarkup}</tbody></table>`;
   } else if (b.type === 'image' || b.type === 'gallery') {
     const contactItems = Array.isArray(b.data.contactSheetItems)
       ? (b.data.contactSheetItems as Array<{ url: string; caption?: string }>)
@@ -108,7 +104,9 @@ export function renderPublishedBlockHTML(
       : Array.isArray(b.data.images)
         ? (b.data.images as Array<string | { url: string; caption?: string }>).map((u) => (typeof u === 'string' ? { url: u, caption: '' } : { url: u?.url || '', caption: u?.caption || '' }))
         : [];
-    const caption = escapeAttr((b.data.caption as string) || '');
+    const rawCap = (b.data.caption as string) || '';
+    const caption = escapeAttr(rawCap.replace(/<[^>]+>/g, ''));
+    const captionHtml = sanitizeHTML(rawCap);
 
     if ((b.data.isContactSheet || outputProfile === 'print') && (contactItems.length > 0 || galleryItems.length > 1)) {
       const sheetList = contactItems.length > 0 ? contactItems : galleryItems;
@@ -131,7 +129,7 @@ export function renderPublishedBlockHTML(
       content = `<div class="gallery-box" id="gal-${safeId}" data-count="${galleryItems.length}" data-cur="0" style="position:relative;width:100%;height:100%;min-height:0;overflow:hidden;border-radius:${escapeAttr(vStyle.radiusCss)};">${slides}<div style="position:absolute;bottom:6px;right:6px;background:rgba(15,23,42,0.75);color:#fff;border-radius:999px;padding:2px 8px;display:flex;gap:6px;align-items:center;z-index:5;"><button type="button" data-carousel-control="true" data-action="gallery-prev" data-gallery-id="${safeId}" aria-label="Image précédente" style="background:none;border:0;color:#fff;cursor:pointer;">◀</button><span id="gal-lbl-${safeId}" style="font-size:11px;">1/${galleryItems.length}</span><button type="button" data-carousel-control="true" data-action="gallery-next" data-gallery-id="${safeId}" aria-label="Image suivante" style="background:none;border:0;color:#fff;cursor:pointer;">▶</button></div></div>`;
     } else {
       const safeUrl = sanitizeSafeUrl(b.data.url || b.data.src || galleryItems[0]?.url);
-      content = `<figure style="margin:0;height:100%;min-height:0;width:100%;display:flex;flex-direction:column;overflow:hidden;">${safeUrl ? `<div style="flex:1;position:relative;min-height:0;width:100%;"><img src="${safeUrl}" alt="${caption}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;border-radius:${escapeAttr(vStyle.radiusCss)};"/></div>` : `<div style="flex:1;display:grid;place-items:center;background:#f1f5f9;color:#64748b;font-size:11px;">Image non définie</div>`}${caption ? `<figcaption style="font-size:11px;color:#475569;padding-top:4px;">${caption}</figcaption>` : ''}</figure>`;
+      content = `<figure style="margin:0;height:100%;min-height:0;width:100%;display:flex;flex-direction:column;overflow:hidden;">${safeUrl ? `<div style="flex:1;position:relative;min-height:0;width:100%;"><img src="${safeUrl}" alt="${caption}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;border-radius:${escapeAttr(vStyle.radiusCss)};"/></div>` : `<div style="flex:1;display:grid;place-items:center;background:#f1f5f9;color:#64748b;font-size:11px;">Image non définie</div>`}${captionHtml ? `<figcaption style="font-size:11px;color:#475569;padding-top:4px;">${captionHtml}</figcaption>` : ''}</figure>`;
     }
   } else if (b.type === 'map') {
     const mapId = escapeAttr((b.binding?.mapId || (b.data.mapId as string) || ''));

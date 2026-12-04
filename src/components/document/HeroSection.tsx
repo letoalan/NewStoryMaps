@@ -7,6 +7,7 @@ import { HeroConfig, OutputProfile } from '../../types/theme';
 import { resolveHeroRenderState } from '../../core/heroRenderer';
 import { parseVideoEmbedUrl } from '../../core/videoEmbed';
 import { sanitizeHTML } from '../../core/sanitize';
+import { WysiwygText } from './WysiwygText';
 import { Play, Pause, Upload } from 'lucide-react';
 
 interface HeroSectionProps {
@@ -136,10 +137,30 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         <div style={{ position: 'absolute', inset: 0, background: state.veilCss, zIndex: 2, pointerEvents: 'none' }} />
       )}
 
-      <div style={{ position: 'relative', zIndex: 3, maxWidth: '680px', display: 'flex', flexDirection: 'column', alignItems, gap: '6px' }}>
+      <div style={{ position: 'relative', zIndex: 3, maxWidth: '680px', display: 'flex', flexDirection: 'column', alignItems, gap: '6px', width: '100%' }}>
         {state.logoUrl && <img src={state.logoUrl} alt="Logo" style={{ maxHeight: '44px', maxWidth: '160px', objectFit: 'contain', marginBottom: '6px' }} />}
-        {state.title && <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 700, color: '#ffffff', textShadow: 'none' }} dangerouslySetInnerHTML={{ __html: sanitizeHTML(state.title) }} />}
-        {state.subtitle && <p style={{ margin: 0, fontSize: '14px', color: 'rgba(255,255,255,0.92)', lineHeight: 1.45 }} dangerouslySetInnerHTML={{ __html: sanitizeHTML(state.subtitle) }} />}
+        {(state.title || (isEditable && onUpdateHero)) && (
+          <WysiwygText
+            value={hero?.title ?? state.title ?? ''}
+            onChange={(val) => onUpdateHero?.({ title: val })}
+            isEditable={Boolean(isEditable && onUpdateHero)}
+            singleLine
+            placeholder="Titre de couverture…"
+            tagName="h1"
+            style={{ fontSize: '24px', fontWeight: 700, color: '#ffffff', textAlign: state.textAlign }}
+          />
+        )}
+        {(state.subtitle || (isEditable && onUpdateHero)) && (
+          <WysiwygText
+            value={hero?.subtitle ?? state.subtitle ?? ''}
+            onChange={(val) => onUpdateHero?.({ subtitle: val })}
+            isEditable={Boolean(isEditable && onUpdateHero)}
+            singleLine
+            placeholder="Sous-titre du bandeau Hero (WYSIWYG)…"
+            tagName="p"
+            style={{ fontSize: '14px', color: 'rgba(255,255,255,0.92)', lineHeight: 1.45, textAlign: state.textAlign }}
+          />
+        )}
       </div>
 
       {state.credit && (
