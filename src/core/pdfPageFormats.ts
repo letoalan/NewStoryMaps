@@ -3,6 +3,7 @@
  */
 
 import type { GridDimensions, PageFormat, PdfPageConfig, PdfPagePreset } from '../types/grid';
+import type { Page } from '../types/project';
 import { getGridDimensions } from './grid';
 
 export const PDF_PAGE_PRESETS: Record<Exclude<PdfPagePreset, 'custom'>, { label: string; w: number; h: number }> = {
@@ -50,5 +51,20 @@ export function resolveBrochureDimensions(
     aspectRatio: `${physicalWidthMm} / ${physicalHeightMm}`,
     orientation: isLand ? 'landscape' : 'portrait',
     label: `${preset === 'custom' ? 'Personnalisé' : preset.toUpperCase()} ${isLand ? 'Paysage' : 'Portrait'} (${physicalWidthMm}×${physicalHeightMm} mm)`,
+  };
+}
+
+/** Produit le patch StoryMap synchronisant taille PDF, orientation, marges et grille des pages (Mode Brochure) */
+export function buildBrochurePdfStoryPatch(pages: Page[] | undefined, next: PdfPageConfig): {
+  pdfPageConfig: PdfPageConfig;
+  format: 'a4-portrait' | 'a4-landscape';
+  pages?: Page[];
+} {
+  const format: 'a4-portrait' | 'a4-landscape' = next.orientation === 'landscape' ? 'a4-landscape' : 'a4-portrait';
+  const dims = resolveBrochureDimensions(next, format);
+  return {
+    pdfPageConfig: next,
+    format,
+    ...(pages ? { pages: pages.map((p) => ({ ...p, layout: { ...p.layout, format, gridColumns: dims.cols, gridRows: dims.rows, marginMm: dims.marginMm } })) } : {}),
   };
 }

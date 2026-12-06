@@ -5,8 +5,10 @@
 import React, { useState } from 'react';
 import { useStory } from '../../context/StoryContext';
 import { PageGrid } from './PageGrid';
+import { BrochureFormatBar } from './BrochureFormatBar';
 import { PageFormat } from '../../types/grid';
 import { getGridDimensions, refitBlocksDetailed } from '../../core/grid';
+import { buildBrochurePdfStoryPatch } from '../../core/pdfPageFormats';
 import { PAGE_STRUCTURAL_TEMPLATES, previewStructuralTemplate } from '../../core/layoutTemplates';
 import { Page, Block, NarrativeBinding, ProjectMap } from '../../types/project';
 import { createDefaultProjectMap, validateNarrativeBindings } from '../../core/mapScene';
@@ -22,12 +24,9 @@ import { ArrowLeft, Save, Plus, Trash2, ChevronLeft, ChevronRight, FileText, Che
 export const DocumentEditor: React.FC<{ onBack: () => void; onPlay?: () => void }> = ({ onBack, onPlay }) => {
   const { story, updateStory, saveStatus, flushSave, undo, redo, canUndo, canRedo } = useStory();
   const [currentPageIndex, setCurrentPageIndex] = useState<number>(0);
-  const [isMapStudioOpen, setIsMapStudioOpen] = useState(false);
-  const [isShareOpen, setIsShareOpen] = useState(false);
-  const [isBrochureOpen, setIsBrochureOpen] = useState(false);
-  const [isWebFinalizerOpen, setIsWebFinalizerOpen] = useState(false);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [pendingTemplateId, setPendingTemplateId] = useState<string | null>(null);
+  const [isMapStudioOpen, setIsMapStudioOpen] = useState(false), [isShareOpen, setIsShareOpen] = useState(false);
+  const [isBrochureOpen, setIsBrochureOpen] = useState(false), [isWebFinalizerOpen, setIsWebFinalizerOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false), [pendingTemplateId, setPendingTemplateId] = useState<string | null>(null);
   const [bindingBlock, setBindingBlock] = useState<Block | null>(null);
   const [previewWidth, setPreviewWidth] = useState<number | undefined>(undefined);
 
@@ -140,14 +139,12 @@ export const DocumentEditor: React.FC<{ onBack: () => void; onPlay?: () => void 
           </div>
           <button className="btn btn-ghost" onClick={handleAddPage}><Plus size={14} /> <span>Page</span></button>
           {pages.length > 1 && <button className="btn btn-ghost btn-danger" onClick={handleDeletePage}><Trash2 size={14} /></button>}
-          <select className="input" value={currentFormat} onChange={(e) => handleFormatChange(e.target.value as PageFormat)} style={{ height: '30px', fontSize: '12px', padding: '0 6px' }}>
-            <option value="responsive">Responsive</option><option value="screen-16-9">Écran 16:9</option><option value="a4-portrait">A4 Portrait</option><option value="a4-landscape">A4 Paysage</option>
-          </select>
-          {currentFormat === 'responsive' && story.mode !== 'brochure' && (
-            <select className="input" aria-label="Largeur d'aperçu" value={previewWidth ?? ''} onChange={(e) => setPreviewWidth(e.target.value ? Number(e.target.value) : undefined)} style={{ height: '30px', fontSize: '12px', padding: '0 6px' }}>
-              <option value="">Écran large (100%)</option><option value="768">Tablette (768px)</option><option value="390">Mobile (390px)</option>
-            </select>
-          )}
+          {story.mode === 'brochure' ? (
+            <BrochureFormatBar pdfConfig={story.pdfPageConfig || { preset: 'a4', orientation: currentFormat === 'a4-landscape' ? 'landscape' : 'portrait', marginMm: displayedPage.layout.marginMm ?? 15 }} onChange={(next) => updateStory(buildBrochurePdfStoryPatch(pages, next))} />
+          ) : (<>
+            <select className="input" value={currentFormat} onChange={(e) => handleFormatChange(e.target.value as PageFormat)} style={{ height: '30px', fontSize: '12px', padding: '0 6px' }}><option value="responsive">Responsive</option><option value="screen-16-9">Écran 16:9</option><option value="a4-portrait">A4 Portrait</option><option value="a4-landscape">A4 Paysage</option></select>
+            {currentFormat === 'responsive' && <select className="input" aria-label="Largeur d'aperçu" value={previewWidth ?? ''} onChange={(e) => setPreviewWidth(e.target.value ? Number(e.target.value) : undefined)} style={{ height: '30px', fontSize: '12px', padding: '0 6px' }}><option value="">Écran large (100%)</option><option value="768">Tablette (768px)</option><option value="390">Mobile (390px)</option></select>}
+          </>)}
           <select className="input" value={pendingTemplateId || ''} onChange={(e) => setPendingTemplateId(e.target.value || null)} title="Prévisualiser un modèle de structure" style={{ height: '30px', fontSize: '12px', padding: '0 6px' }}>
             <option value="">Structure libre</option>{PAGE_STRUCTURAL_TEMPLATES.map((t) => <option key={t.id} value={t.id}>Modèle : {t.label}</option>)}
           </select>
@@ -185,9 +182,7 @@ export const DocumentEditor: React.FC<{ onBack: () => void; onPlay?: () => void 
         <PageGrid format={currentFormat} blocks={displayedPage.blocks || []} onChangeBlocks={handleUpdateCurrentBlocks} onOpenBinding={(b) => setBindingBlock(b)} story={story} page={displayedPage} hero={activeHero} onUpdateHero={handleUpdateHero} mode={story.mode} outputProfile="editor" viewportWidthPx={previewWidth} />
       </main>
 
-      <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
-      <MapStudioModal isOpen={isMapStudioOpen} maps={maps} onClose={() => setIsMapStudioOpen(false)} onUpdateMaps={handleUpdateMaps} />
-      <BindingPickerModal isOpen={!!bindingBlock} block={bindingBlock} maps={maps} onClose={() => setBindingBlock(null)} onSaveBinding={handleSaveBinding} />
+      <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} /><MapStudioModal isOpen={isMapStudioOpen} maps={maps} onClose={() => setIsMapStudioOpen(false)} onUpdateMaps={handleUpdateMaps} /><BindingPickerModal isOpen={!!bindingBlock} block={bindingBlock} maps={maps} onClose={() => setBindingBlock(null)} onSaveBinding={handleSaveBinding} />
       <BrochureModal isOpen={isBrochureOpen} onClose={() => setIsBrochureOpen(false)} /><WebFinalizerModal isOpen={isWebFinalizerOpen} onClose={() => setIsWebFinalizerOpen(false)} /><ShareModal isOpen={isShareOpen} onClose={() => setIsShareOpen(false)} />
     </div>
   );

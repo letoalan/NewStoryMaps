@@ -7,6 +7,7 @@ import { useStory } from '../../context/StoryContext';
 import { convertRichDocumentToBrochure, BrochureConversionReport } from '../../core/brochure';
 import { runBrochurePdfAudit, applyBrochurePdfImprovements } from '../../core/brochureFinalizer';
 import { BrochurePdfSizePanel } from './BrochurePdfSizePanel';
+import { buildBrochurePdfStoryPatch } from '../../core/pdfPageFormats';
 import type { PdfPageConfig } from '../../types/grid';
 import { generateBrochurePrintHTML } from '../../core/publishBrochure';
 import { exportStoryToBrochureHTML } from '../../core/io';
@@ -29,7 +30,7 @@ export const BrochureModal: React.FC<BrochureModalProps> = ({ isOpen, onClose })
 
   const { preflight } = audit;
   const pdfCfg: PdfPageConfig = story.pdfPageConfig || { preset: 'a4', orientation: story.format === 'a4-landscape' ? 'landscape' : 'portrait', marginMm: 15 };
-  const handlePdfCfg = (next: PdfPageConfig) => updateStory({ pdfPageConfig: next, format: next.orientation === 'landscape' ? 'a4-landscape' : 'a4-portrait' });
+  const handlePdfCfg = (next: PdfPageConfig) => updateStory(buildBrochurePdfStoryPatch(story.pages, next));
 
   const handleImprovePdf = async () => {
     setBusy('fix');

@@ -5,7 +5,7 @@
 import React, { useState, useMemo } from 'react';
 import { X, Map, Layers, FileText, LayoutTemplate } from 'lucide-react';
 import { ProjectBrand, ProjectMode } from '../../types/project';
-import { PageFormat } from '../../types/grid';
+import { PageFormat, PdfPageConfig } from '../../types/grid';
 import { SharedThemeTokens, HeroConfig, RouteAnimationConfig, VehicleType } from '../../types/theme';
 import type { GraphicCharterDoc, CharterContextType } from '../../types/graphicCharter';
 import { CreateStoryOptions } from '../../types/context';
@@ -17,6 +17,7 @@ import { bundleCharterVariants, getCharterLogoForContext } from '../../core/char
 import { deriveCharterVariantsAlgorithmically } from '../../core/charterAlgorithm';
 import { CharterImportModal } from './CharterImportModal';
 import { NewStoryCharterSection } from './NewStoryCharterSection';
+import { BrochurePdfSizePanel } from './BrochurePdfSizePanel';
 
 interface NewStoryModalProps {
   isOpen: boolean;
@@ -28,6 +29,7 @@ interface NewStoryModalProps {
 export const NewStoryModal: React.FC<NewStoryModalProps> = ({ isOpen, initialMode = 'storymap', onClose, onCreate }) => {
   const [title, setTitle] = useState(''), [mode, setMode] = useState<ProjectMode>(initialMode);
   const [format, setFormat] = useState<PageFormat>('a4-portrait'), [templateId, setTemplateId] = useState<string>('');
+  const [pdfPageConfig, setPdfPageConfig] = useState<PdfPageConfig>({ preset: 'a4', orientation: 'portrait', marginMm: 15 });
   const [cornerStyle, setCornerStyle] = useState<'rounded' | 'square'>('rounded'), [showAdvanced, setShowAdvanced] = useState(false);
   const [logo, setLogo] = useState(''), [logoCredit, setLogoCredit] = useState(''), [headingFont, setHeadingFont] = useState('Inter'), [bodyFont, setBodyFont] = useState('Inter');
   const [primaryColor, setPrimaryColor] = useState('#0b7fb0'), [secondaryColor, setSecondaryColor] = useState('#161b25'), [accentColor, setAccentColor] = useState('#ffcf5c');
@@ -102,8 +104,9 @@ export const NewStoryModal: React.FC<NewStoryModalProps> = ({ isOpen, initialMod
       fit: 'cover', focalPoint: { x: 50, y: 50 }, veilStyle: 'gradient', veilColor: effPrim, veilOpacity: 0.45, heightPreset: 'medium', contentAlign: 'center', title: resolvedTitle, logoUrl: effLogo, logoCredit: effLogoCredit, credit: effHeroCredit,
     } : undefined;
     const routeAnimation: RouteAnimationConfig | undefined = vehicle !== 'none' ? { enabled: true, vehicle, durationSec: 4, durationMs: 4000, loop: true, orientToRoute: true, progressiveTrail: true, cameraFollow: true, pace: 'normal', climbProfile: 'balanced' } : undefined;
+    const resolvedFmt: PageFormat = mode === 'brochure' ? (pdfPageConfig.orientation === 'landscape' ? 'a4-landscape' : 'a4-portrait') : format;
     onCreate({
-      title: resolvedTitle, mode, format,
+      title: resolvedTitle, mode, format: resolvedFmt, pdfPageConfig: mode === 'brochure' ? pdfPageConfig : undefined,
       brand: showAdvanced || importedCharter || selectedCtx !== 'light' ? brand : undefined,
       themeTokens: showAdvanced || cornerStyle === 'square' || importedCharter || selectedCtx !== 'light' ? themeTokens : undefined,
       hero, routeAnimation, templateId: templateId || undefined, graphicCharter: bundleCharterVariants(liveVariants, selectedCtx),
@@ -140,16 +143,22 @@ export const NewStoryModal: React.FC<NewStoryModalProps> = ({ isOpen, initialMod
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: mode === 'storymap' ? '1fr' : '1.6fr 1fr 1fr 1fr', gap: '8px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: mode === 'storymap' ? '1fr' : mode === 'brochure' ? '1.8fr 1fr 1fr' : '1.6fr 1fr 1fr 1fr', gap: '8px' }}>
             <div><label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, marginBottom: '4px' }}>2. Titre du projet</label><input type="text" className="input" style={{ width: '100%' }} placeholder={mode === 'storymap' ? 'Ex: Le tour du monde' : 'Ex: Atlas territorial 2026'} value={title} onChange={(e) => setTitle(e.target.value)} autoFocus /></div>
             {mode !== 'storymap' && (
               <>
-                <div><label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, marginBottom: '4px' }}>Format</label><select className="input" style={{ width: '100%' }} value={format} onChange={(e) => setFormat(e.target.value as PageFormat)}><option value="a4-portrait">A4 Portrait</option><option value="a4-landscape">A4 Paysage</option><option value="screen-16-9">Écran 16/9</option><option value="responsive">Responsive</option></select></div>
+                {mode !== 'brochure' && (
+                  <div><label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, marginBottom: '4px' }}>Format</label><select className="input" style={{ width: '100%' }} value={format} onChange={(e) => setFormat(e.target.value as PageFormat)}><option value="responsive">Responsive</option><option value="screen-16-9">Écran 16/9</option><option value="a4-portrait">A4 Portrait</option><option value="a4-landscape">A4 Paysage</option></select></div>
+                )}
                 <div><label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, marginBottom: '4px' }}><LayoutTemplate size={12} /> Structure</label><select className="input" style={{ width: '100%' }} value={templateId} onChange={(e) => setTemplateId(e.target.value)}><option value="">Grille libre</option>{PAGE_STRUCTURAL_TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select></div>
                 <div><label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, marginBottom: '4px' }}>Bords</label><select className="input" style={{ width: '100%' }} value={cornerStyle} onChange={(e) => setCornerStyle(e.target.value as 'rounded' | 'square')}><option value="rounded">Arrondis</option><option value="square">Carrés</option></select></div>
               </>
             )}
           </div>
+
+          {mode === 'brochure' && (
+            <BrochurePdfSizePanel pdfConfig={pdfPageConfig} onChange={(next) => { setPdfPageConfig(next); setFormat(next.orientation === 'landscape' ? 'a4-landscape' : 'a4-portrait'); }} />
+          )}
 
           <NewStoryCharterSection
             mode={mode} showAdvanced={showAdvanced} onToggleAdvanced={() => setShowAdvanced(!showAdvanced)} onOpenCharterModal={() => setIsCharterModalOpen(true)}
