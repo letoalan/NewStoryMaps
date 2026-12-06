@@ -5,6 +5,7 @@
 import React from 'react';
 import { Block } from '../../../types/project';
 import { ResolvedVisualStyle } from '../../../types/theme';
+import { isDarkColor } from '../../../core/themeResolver';
 import { WysiwygText } from '../WysiwygText';
 import { Plus, Trash2 } from 'lucide-react';
 
@@ -16,8 +17,11 @@ interface TableBlockProps {
 }
 
 export const TableBlock: React.FC<TableBlockProps> = ({ block, onChange, isEditable = true, visualStyle }) => {
-  const headers = (block.data.headers as string[]) || ['Colonne 1', 'Colonne 2'];
-  const rows = (block.data.rows as string[][]) || [['Donnée 1', 'Donnée 2']];
+  const headers = (block.data.headers as string[]) || ['Indicateur', 'Valeur'];
+  const rows = (block.data.rows as string[][]) || [['Donnée 1', '100']];
+  const isDark = isDarkColor(visualStyle?.surfaceBackground || visualStyle?.pageBackground);
+  const borderCol = visualStyle?.borderColor || (isDark ? 'rgba(255,255,255,0.16)' : '#cbd5e1');
+  const thBg = isDark ? 'rgba(255,255,255,0.09)' : 'rgba(15,23,42,0.06)';
 
   const updateHeader = (colIdx: number, val: string) => {
     const updated = [...headers];
@@ -48,10 +52,10 @@ export const TableBlock: React.FC<TableBlockProps> = ({ block, onChange, isEdita
 
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: '8px' }}>
-      <div style={{ flex: 1, overflow: 'auto', border: '1px solid var(--border)', borderRadius: visualStyle?.radiusCss ?? 'var(--r)' }}>
+      <div style={{ flex: 1, overflow: 'auto', border: `1px solid ${borderCol}`, borderRadius: visualStyle?.radiusCss ?? 'var(--r)' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
           <thead>
-            <tr style={{ background: 'var(--surface-3)', borderBottom: '1px solid var(--border)' }}>
+            <tr style={{ background: thBg, borderBottom: `1px solid ${borderCol}` }}>
               {headers.map((h, ci) => (
                 <th key={ci} style={{ padding: '6px 8px', textAlign: 'left', fontWeight: 600 }}>
                   <WysiwygText
@@ -70,7 +74,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ block, onChange, isEdita
           </thead>
           <tbody>
             {rows.map((row, ri) => (
-              <tr key={ri} style={{ borderBottom: '1px solid var(--border-soft, #e2e8f0)' }}>
+              <tr key={ri} style={{ borderBottom: `1px solid ${borderCol}` }}>
                 {row.map((cell, ci) => (
                   <td key={ci} style={{ padding: '4px 6px' }}>
                     <WysiwygText

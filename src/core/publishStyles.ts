@@ -1,28 +1,53 @@
 /**
- * StoryMap — Styles CSS pour la publication autonome (Document interactif & Brochure A4)
+ * StoryMap — Styles CSS pour la publication autonome (Page Web plein écran responsive & Brochure PDF paramétrable)
  */
 
-export function getDocumentViewerStyles(safeAccent: string): string {
+export function getDocumentViewerStyles(
+  safeAccent: string,
+  pageBg = '#ffffff',
+  navMode: 'scroll' | 'auto-scroll' | 'button-only' | 'hero-menu-slides' = 'scroll',
+  snapToPage = false,
+  extraCss = ''
+): string {
+  const isSlideNav = navMode === 'button-only' || navMode === 'hero-menu-slides';
+  const snapCss = snapToPage && !isSlideNav ? 'scroll-snap-type:y proximity;' : '';
+  const snapPageCss = snapToPage && !isSlideNav ? 'scroll-snap-align:start;' : '';
+  const navCss = navMode === 'button-only'
+    ? 'main.button-nav-only .doc-page{display:none !important;} main.button-nav-only .doc-page.active{display:flex !important;}'
+    : navMode === 'hero-menu-slides'
+      ? 'main.hero-menu-slides .doc-page{display:none !important;min-height:auto !important;} main.hero-menu-slides .doc-page.active{display:flex !important;}'
+      : 'main.fullscreen-flow .doc-page{display:flex !important;}';
+
   return `* { box-sizing: border-box; }
-body { margin:0; padding:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:#0f172a; color:#f8fafc; min-height:100vh; display:flex; flex-direction:column; }
-header { height:52px; background:rgba(15,23,42,0.95); border-bottom:1px solid rgba(255,255,255,0.1); display:flex; align-items:center; justify-content:space-between; padding:0 16px; z-index:20; }
-footer { height:48px; background:rgba(15,23,42,0.95); border-top:1px solid rgba(255,255,255,0.1); display:flex; align-items:center; justify-content:center; gap:16px; }
-main { flex:1; overflow:auto; display:flex; justify-content:center; align-items:center; padding:24px; gap:28px; }
-main.profile-vertical { flex-direction:column; align-items:center; justify-content:flex-start; }
-main.profile-horizontal { flex-direction:row; align-items:flex-start; justify-content:flex-start; }
-.btn { padding:6px 11px; background:#1e293b; color:#fff; border:1px solid rgba(255,255,255,0.2); border-radius:6px; cursor:pointer; font-weight:600; font-size:12px; }
-.btn:disabled { opacity:0.35; cursor:default; }
-.btn.active, .btn-primary { background:${safeAccent}; border-color:${safeAccent}; }
-.dot { width:10px; height:10px; padding:0; border:none; border-radius:5px; background:rgba(255,255,255,0.35); cursor:pointer; transition:all 0.2s; }
-.dot[aria-current="page"] { width:20px; background:${safeAccent}; }
+html { margin:0; padding:0; width:100%; min-height:100%; scroll-behavior:smooth; ${snapCss} }
+body { margin:0; padding:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:${pageBg}; color:#f8fafc; min-height:100vh; width:100%; overflow-x:hidden; }
+main.fullscreen-flow { width:100%; min-height:100vh; display:flex; flex-direction:column; align-items:stretch; padding:0; margin:0; gap:0; }
+.doc-page { width:100%; min-height:auto; flex-direction:column; margin:0; box-sizing:border-box; ${snapPageCss} }
+.page-grid { flex:0 0 auto; width:100%; display:grid; grid-template-columns:repeat(var(--grid-cols,6), minmax(0, 1fr)); grid-auto-rows:minmax(64px, auto); gap:var(--grid-gap,10px); }
+${navCss}
 .binding-pill { display:inline-flex; align-items:center; gap:3px; background:rgba(11,127,176,0.12); color:${safeAccent}; border:1px solid ${safeAccent}; padding:1px 7px; border-radius:999px; font-size:10px; font-weight:600; margin-bottom:4px; cursor:pointer; }
-#toc-drawer { display:none; position:fixed; top:52px; left:0; bottom:0; width:260px; background:#1e293b; border-right:1px solid rgba(255,255,255,0.12); z-index:30; padding:14px; overflow-y:auto; }
-.toc-item { display:block; width:100%; text-align:left; padding:8px 10px; border:0; border-radius:6px; background:transparent; color:#cbd5e1; cursor:pointer; font-size:13px; margin-bottom:4px; }
-.toc-item[aria-current="page"] { background:${safeAccent}; color:#fff; }`;
+@media (max-width: 960px) {
+  .doc-page { min-height:auto; padding:16px !important; }
+  .page-grid { grid-template-columns:repeat(2, minmax(0, 1fr)) !important; grid-template-rows:none !important; grid-auto-rows:minmax(64px, auto); }
+  .page-grid > .block { grid-column:span 2 / span 2 !important; grid-row:auto !important; min-height:fit-content; }
+  .page-grid > .block[data-block-type="map"] { min-height:300px; }
+  .page-grid > .block[data-block-type="image"], .page-grid > .block[data-block-type="gallery"] { min-height:220px; }
+}
+@media (max-width: 640px) {
+  .doc-page { padding:12px !important; }
+  .page-grid { grid-template-columns:minmax(0, 1fr) !important; }
+  .page-grid > .block { grid-column:1 / -1 !important; }
+}${extraCss ? `\n${extraCss}` : ''}`;
 }
 
-export function getBrochurePrintStyles(safeAccent: string, pageOrientation: string, dims: { physicalWidthMm: number; physicalHeightMm: number; marginMm: number }): string {
-  return `@page { size: A4 ${pageOrientation}; margin: 0; }
+export function getBrochurePrintStyles(
+  safeAccent: string,
+  pageOrientation: string,
+  dims: { physicalWidthMm: number; physicalHeightMm: number; marginMm: number; label?: string }
+): string {
+  const isDefaultA4 = (dims.physicalWidthMm === 210 && dims.physicalHeightMm === 297) || (dims.physicalWidthMm === 297 && dims.physicalHeightMm === 210);
+  const pageSize = isDefaultA4 && (!dims.label || dims.label.startsWith('Format A4')) ? `A4 ${pageOrientation}` : `${dims.physicalWidthMm}mm ${dims.physicalHeightMm}mm`;
+  return `@page { size: ${pageSize}; margin: 0; }
 * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 body { margin:0; padding:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:#334155; color:#0f172a; }
 .print-toolbar { position:sticky; top:0; z-index:50; height:52px; background:#0f172a; color:#f8fafc; display:flex; align-items:center; justify-content:space-between; padding:0 20px; border-bottom:1px solid rgba(255,255,255,0.12); }
@@ -41,4 +66,3 @@ body { margin:0; padding:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe 
     .brochure-sheet { box-shadow:none; margin:0; }
 }`;
 }
-

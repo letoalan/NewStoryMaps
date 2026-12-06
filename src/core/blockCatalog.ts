@@ -61,6 +61,10 @@ export const BLOCK_CATALOG: BlockCatalogItem[] = [
     category: 'Texte', allowedModes: ['rich-document'],
   },
   {
+    type: 'hero-nav', label: 'Boutons de navigation du hero', description: 'Intégré au bas du Hero lors de la finalisation (coller sous le Hero)',
+    category: 'Texte', allowedModes: ['rich-document'],
+  },
+  {
     type: 'form', label: 'Formulaire client', description: 'Formulaire web connectable à une adresse URL / Webhook',
     category: 'Documentation', allowedModes: ['rich-document'],
   },
@@ -90,14 +94,10 @@ export function convertBlockTypePreservingContent(block: Block, newType: BlockTy
     text: preservedText,
   };
 
-  if (newType === 'title' && typeof nextData.level !== 'number') {
-    nextData.level = 2;
-  }
-  if (newType === 'table' && !Array.isArray(nextData.rows)) {
-    nextData.rows = [
-      ['Indicateur', 'Valeur'],
-      [preservedText || 'Donnée 1', '100'],
-    ];
+  if (newType === 'title' && typeof nextData.level !== 'number') nextData.level = 2;
+  if (newType === 'table') {
+    if (!Array.isArray(nextData.headers)) nextData.headers = ['Indicateur', 'Valeur'];
+    if (!Array.isArray(nextData.rows)) nextData.rows = [[preservedText || 'Donnée 1', '100']];
   }
   if (newType === 'gallery' && !Array.isArray(nextData.items)) {
     const existingUrl = typeof oldData.url === 'string' && oldData.url ? oldData.url : '';
@@ -107,8 +107,12 @@ export function convertBlockTypePreservingContent(block: Block, newType: BlockTy
     const first = oldData.items[0] as any;
     nextData.url = typeof first === 'string' ? first : String(first?.url || '');
   }
-  if (newType === 'button' && !nextData.label) {
-    nextData.label = preservedText || 'Bouton d’action';
+  if ((newType === 'button' || newType === 'hero-nav') && !nextData.label) {
+    nextData.label = preservedText || (newType === 'hero-nav' ? `Page ${Math.max(1, (block.x ?? 0) + 1)}` : 'Bouton d’action');
+  }
+  if (newType === 'hero-nav') {
+    nextData.triggerType = nextData.triggerType || 'page'; nextData.shape = nextData.shape || 'pill'; nextData.icon = nextData.icon || 'arrow';
+    if (nextData.targetPageIndex === undefined) nextData.targetPageIndex = Math.max(0, block.x ?? 0);
   }
   if (newType === 'form' && !Array.isArray(nextData.fields)) {
     Object.assign(nextData, getDefaultFormBlockData('contact'));

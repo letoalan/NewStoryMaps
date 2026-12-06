@@ -23,14 +23,15 @@ export const ButtonBlock: React.FC<ButtonBlockProps> = ({
 }) => {
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const label = (block.data?.label as string) || (block.data?.text as string) || 'Action';
+  const isHeroNav = block.type === 'hero-nav';
+  const label = (block.data?.label as string) || (block.data?.text as string) || (isHeroNav ? 'Page' : 'Action');
   const url = (block.data?.url as string) || '';
-  const triggerType: ButtonTriggerType = (block.data?.triggerType as ButtonTriggerType) || (url ? 'url' : 'map');
+  const triggerType: ButtonTriggerType = (block.data?.triggerType as ButtonTriggerType) || (isHeroNav ? 'page' : url ? 'url' : 'map');
   const variant: ButtonVariant = (block.data?.variant as ButtonVariant) || 'primary';
   const size: ButtonSize = (block.data?.size as ButtonSize) || 'md';
   const align: ButtonAlign = (block.data?.align as ButtonAlign) || 'center';
-  const shape: ButtonShape = (block.data?.shape as ButtonShape) || 'rounded';
-  const icon: ButtonIconType = (block.data?.icon as ButtonIconType) || (triggerType === 'url' ? 'external' : 'compass');
+  const shape: ButtonShape = (block.data?.shape as ButtonShape) || (isHeroNav ? 'pill' : 'rounded');
+  const icon: ButtonIconType = (block.data?.icon as ButtonIconType) || (isHeroNav ? 'arrow' : triggerType === 'url' ? 'external' : 'compass');
 
   const action = (block.binding?.action || block.data?.action || 'zoom') as string;
   const mapId = (block.binding?.mapId || block.data?.mapId || '') as string;
@@ -154,16 +155,16 @@ export const ButtonBlock: React.FC<ButtonBlockProps> = ({
       )}
 
       {isEditable && (
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', marginTop: '4px', fontSize: '10px', color: 'var(--text-muted, #94a3b8)', maxWidth: '100%' }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', marginTop: '4px', padding: '2px 7px', borderRadius: '999px', background: 'rgba(15,23,42,0.72)', border: '1px solid rgba(255,255,255,0.16)', fontSize: '10.5px', color: '#e2e8f0', maxWidth: '100%' }}>
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); executeTrigger(true); }}
-            style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid var(--border, rgba(148,163,184,0.3))', borderRadius: '4px', padding: '1px 6px', cursor: 'pointer', fontSize: '10px', color: 'var(--text, #e2e8f0)', fontWeight: 600 }}
+            style={{ background: 'rgba(255,255,255,0.14)', border: '1px solid rgba(255,255,255,0.28)', borderRadius: '4px', padding: '1px 6px', cursor: 'pointer', fontSize: '10px', color: '#ffffff', fontWeight: 600 }}
           >
             Tester
           </button>
-          <span style={{ maxWidth: '150px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', opacity: 0.85 }}>
-            {feedback ? <span style={{ color: 'var(--accent, #38bdf8)', fontWeight: 700 }}>{feedback}</span> : summaryBadge}
+          <span style={{ maxWidth: '175px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#cbd5e1', fontWeight: 500 }}>
+            {feedback ? <span style={{ color: '#38bdf8', fontWeight: 700 }}>{feedback}</span> : `${isHeroNav ? 'Hero · ' : ''}${summaryBadge}`}
           </span>
         </div>
       )}

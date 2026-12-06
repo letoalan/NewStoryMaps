@@ -5,10 +5,14 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { HeroConfig, OutputProfile } from '../../types/theme';
 import { resolveHeroRenderState } from '../../core/heroRenderer';
+import { resolveHeroLogoPlacement } from '../../core/heroCartouche';
+import { mergeHeroCredits } from '../../core/mediaCitation';
+import { HeroLogoToolModal } from '../dialogs/HeroLogoToolModal';
+import { HeroMediaToolModal } from '../dialogs/HeroMediaToolModal';
 import { parseVideoEmbedUrl } from '../../core/videoEmbed';
 import { sanitizeHTML } from '../../core/sanitize';
 import { WysiwygText } from './WysiwygText';
-import { Play, Pause, Upload } from 'lucide-react';
+import { Play, Pause, Upload, Move } from 'lucide-react';
 
 interface HeroSectionProps {
   hero?: HeroConfig | null;
@@ -19,10 +23,11 @@ interface HeroSectionProps {
   isEditable?: boolean;
   onUpdateHero?: (patch: Partial<HeroConfig>) => void;
   charterColor?: string;
+  heroBottomNode?: React.ReactNode;
 }
 
 export const HeroSection: React.FC<HeroSectionProps> = ({
-  hero, fallbackTitle = '', fallbackSubtitle = '', fallbackLogo = '', outputProfile = 'web-interactive', isEditable = false, onUpdateHero, charterColor,
+  hero, fallbackTitle = '', fallbackSubtitle = '', fallbackLogo = '', outputProfile = 'web-interactive', isEditable = false, onUpdateHero, charterColor, heroBottomNode,
 }) => {
   const reducedMotion = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   const state = resolveHeroRenderState(hero, fallbackTitle, fallbackSubtitle, fallbackLogo, outputProfile, reducedMotion, charterColor);
@@ -30,6 +35,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(state.autoplay);
   const [videoFailed, setVideoFailed] = useState(false);
+  const [isLogoToolOpen, setIsLogoToolOpen] = useState(false);
+  const [isMediaToolOpen, setIsMediaToolOpen] = useState(false);
 
   useEffect(() => {
     setVideoFailed(false);
@@ -38,7 +45,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     if (vid && state.renderMode === 'video') {
       vid.defaultMuted = true; vid.muted = true; vid.playsInline = true;
       vid.play().then(() => setIsPlaying(true)).catch(() => {
-        const retry = () => { vid.muted = true; vid.play().catch(() => {}); window.removeEventListener('click', retry); };
+        const retry = () => { vid.muted = true; vid.play().catch(() => { }); window.removeEventListener('click', retry); };
         window.addEventListener('click', retry, { once: true });
       });
     }
@@ -70,15 +77,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
   const showVideoElement = state.renderMode === 'video' && state.mediaUrl && !videoFailed;
   const fallbackImgSrc = state.renderMode === 'static-poster' || videoFailed ? state.posterUrl || state.mediaUrl : state.mediaUrl || state.posterUrl;
-
-  const handleMediaFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !onUpdateHero) return;
-    const isVid = file.type.startsWith('video/') || /\.(mp4|webm|ogg|mov|m4v)$/i.test(file.name);
-    const reader = new FileReader();
-    reader.onload = () => onUpdateHero({ enabled: true, mediaType: isVid ? 'video' : 'photo', mediaUrl: String(reader.result || '') });
-    reader.readAsDataURL(file);
-  };
+  const logoLayout = resolveHeroLogoPlacement(hero, false);
 
   return (
     <header
@@ -98,7 +97,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               <iframe
                 src={parsed.embedUrl}
                 title="Vidéo de couverture"
-                allow="autoplay; fullscreen; picture-in-picture"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allowFullScreen
                 style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', width: 'max(100%, 178vh)', height: 'max(100%, 56.25vw, 540px)', minWidth: '100%', minHeight: '100%', border: 'none', pointerEvents: 'none', zIndex: 1 }}
               />
             );
@@ -108,8 +109,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               <video
                 ref={videoRef} src={state.mediaUrl} poster={state.posterUrl || undefined}
                 autoPlay={state.autoplay} loop={state.loop} muted playsInline
-                onLoadedMetadata={(e) => { e.currentTarget.defaultMuted = true; e.currentTarget.muted = true; e.currentTarget.play().catch(() => {}); }}
-                onCanPlay={(e) => { e.currentTarget.defaultMuted = true; e.currentTarget.muted = true; e.currentTarget.play().catch(() => {}); }}
+                onLoadedMetadata={(e) => { e.currentTarget.defaultMuted = true; e.currentTarget.muted = true; e.currentTarget.play().catch(() => { }); }}
+                onCanPlay={(e) => { e.currentTarget.defaultMuted = true; e.currentTarget.muted = true; e.currentTarget.play().catch(() => { }); }}
                 onError={() => setVideoFailed(true)}
                 style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: state.fit, objectPosition: state.objectPositionCss, zIndex: 1 }}
               />
@@ -137,8 +138,13 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         <div style={{ position: 'absolute', inset: 0, background: state.veilCss, zIndex: 2, pointerEvents: 'none' }} />
       )}
 
-      <div style={{ position: 'relative', zIndex: 3, maxWidth: '680px', display: 'flex', flexDirection: 'column', alignItems, gap: '6px', width: '100%' }}>
-        {state.logoUrl && <img src={state.logoUrl} alt="Logo" style={{ maxHeight: '44px', maxWidth: '160px', objectFit: 'contain', marginBottom: '6px' }} />}
+      {state.logoUrl && (
+        <div style={{ position: 'absolute', inset: '8px 12px', zIndex: 4, pointerEvents: 'none', overflow: 'hidden' }}>
+          <img src={state.logoUrl} alt="Logo" style={{ position: 'absolute', left: logoLayout.leftCss, top: logoLayout.topCss, transform: logoLayout.transformCss, height: logoLayout.maxHeightCss, maxHeight: '100%', width: 'auto', maxWidth: '100%', objectFit: 'contain', filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.45))' }} />
+        </div>
+      )}
+
+      <div style={{ position: 'relative', zIndex: 3, maxWidth: '680px', display: 'flex', flexDirection: 'column', alignItems, gap: '6px', width: '100%', background: 'transparent' }}>
         {(state.title || (isEditable && onUpdateHero)) && (
           <WysiwygText
             value={hero?.title ?? state.title ?? ''}
@@ -147,7 +153,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             singleLine
             placeholder="Titre de couverture…"
             tagName="h1"
-            style={{ fontSize: '24px', fontWeight: 700, color: '#ffffff', textAlign: state.textAlign }}
+            style={{ fontSize: '24px', fontWeight: 700, color: '#ffffff', textAlign: state.textAlign, textShadow: '0 2px 8px rgba(0,0,0,0.65)' }}
           />
         )}
         {(state.subtitle || (isEditable && onUpdateHero)) && (
@@ -158,24 +164,27 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             singleLine
             placeholder="Sous-titre du bandeau Hero (WYSIWYG)…"
             tagName="p"
-            style={{ fontSize: '14px', color: 'rgba(255,255,255,0.92)', lineHeight: 1.45, textAlign: state.textAlign }}
+            style={{ fontSize: '14px', color: 'rgba(255,255,255,0.92)', lineHeight: 1.45, textAlign: state.textAlign, textShadow: '0 1px 6px rgba(0,0,0,0.65)' }}
           />
         )}
       </div>
 
-      {state.credit && (
-        <span style={{ position: 'absolute', bottom: '8px', right: '12px', zIndex: 4, fontSize: '10px', color: 'rgba(255,255,255,0.85)', background: 'rgba(15,23,42,0.62)', padding: '2px 6px', borderRadius: '4px' }} dangerouslySetInnerHTML={{ __html: sanitizeHTML(state.credit) }} />
-      )}
+      {heroBottomNode}
+      {(() => { const mc = mergeHeroCredits(state.credit, hero?.logoCredit); return mc ? <span style={{ position: 'absolute', bottom: '8px', right: '12px', zIndex: 4, fontSize: '10px', color: 'rgba(255,255,255,0.85)', background: 'rgba(15,23,42,0.62)', padding: '2px 6px', borderRadius: '4px' }} dangerouslySetInnerHTML={{ __html: sanitizeHTML(mc) }} /> : null; })()}
 
       {isEditable && onUpdateHero && (
         <div style={{ position: 'absolute', top: '10px', right: '10px', zIndex: 5, display: 'flex', gap: '6px', alignItems: 'center', background: 'rgba(15,23,42,0.82)', padding: '4px 8px', borderRadius: '999px', border: '1px solid rgba(255,255,255,0.22)' }} onClick={(e) => e.stopPropagation()}>
-          <label style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: '#fff', fontWeight: 600 }}>
-            <Upload size={12} />
-            <span>{state.mediaUrl ? 'Remplacer Photo/Vidéo' : 'Choisir Photo/Vidéo'}</span>
-            <input type="file" accept="image/*,video/mp4,video/webm,video/ogg" onChange={handleMediaFile} style={{ display: 'none' }} />
-          </label>
+          <button type="button" onClick={() => setIsLogoToolOpen(true)} style={{ background: 'none', border: 'none', color: '#fff', fontSize: '11px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', padding: 0 }}>
+            <Move size={12} /> <span>Logo</span>
+          </button>
+          <span style={{ opacity: 0.35, color: '#fff' }}>|</span>
+          <button type="button" onClick={() => setIsMediaToolOpen(true)} style={{ background: 'none', border: 'none', color: '#fff', fontSize: '11px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', padding: 0 }}>
+            <Upload size={12} /><span>{state.mediaUrl ? 'Média' : 'Choisir Média'}</span>
+          </button>
         </div>
       )}
+      <HeroLogoToolModal isOpen={isLogoToolOpen} onClose={() => setIsLogoToolOpen(false)} hero={hero || { enabled: true, mediaType: 'photo' }} logoUrl={state.logoUrl} veilCss={state.veilCss} previewBgImg={fallbackImgSrc} previewTitle={state.title || 'Couverture Hero'} onApply={(p, nextLogo) => onUpdateHero?.({ ...p, ...(nextLogo !== undefined ? { logoUrl: nextLogo } : {}) })} />
+      <HeroMediaToolModal isOpen={isMediaToolOpen} onClose={() => setIsMediaToolOpen(false)} hero={hero || { enabled: true, mediaType: 'photo' }} onApply={(p) => onUpdateHero?.(p)} />
     </header>
   );
 };

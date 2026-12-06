@@ -1,16 +1,12 @@
 /**
- * StoryMap — Moteur de rendu Hero (photo / vidéo / voile de contraste / repli statique) (N3)
- *
- * Couverture V1 à 4 couches :
- * 1. Couleur de fond
- * 2. Média unique (photo OU vidéo, jamais empilés simultanément) avec cadrage et point focal
- * 3. Voile de contraste (uni ou dégradé) avec opacité réglable
- * 4. Contenu éditorial (logo, titre, sous-titre, mention de source)
+ * StoryMap — Moteur de rendu Hero (photo / vidéo / voile de contraste / cartouche) (N3)
  */
 
 import type { HeroConfig, OutputProfile } from '../types/theme';
 import { escapeAttr, sanitizeHTML, sanitizeSafeUrl } from './sanitize';
 import { hexToRgba, isDarkColor } from './themeResolver';
+import { resolveHeroCartoucheStyle, renderHeroCartoucheInnerHtml } from './heroCartouche';
+import { mergeHeroCredits } from './mediaCitation';
 import { parseVideoEmbedUrl } from './videoEmbed';
 
 export interface ResolvedHeroRenderState {
@@ -153,7 +149,8 @@ export function renderPublishedHeroHTML(
   fallbackLogo = '',
   outputProfile: OutputProfile = 'web-interactive',
   idSuffix = 'project',
-  charterColor?: string
+  charterColor?: string,
+  extraBottomHtml = ''
 ): string {
   const state = resolveHeroRenderState(hero, fallbackTitle, fallbackSubtitle, fallbackLogo, outputProfile, false, charterColor);
   if (!state.enabled) return '';
@@ -165,7 +162,7 @@ export function renderPublishedHeroHTML(
   if (state.renderMode === 'video' && state.mediaUrl) {
     const parsed = parseVideoEmbedUrl(state.mediaUrl);
     if (parsed.isEmbed) {
-      mediaMarkup = `<iframe class="hero-video hero-iframe" src="${escapeAttr(parsed.embedUrl)}" allow="autoplay; fullscreen; picture-in-picture" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:max(100%,178vh);height:max(100%,56.25vw,540px);min-width:100%;min-height:100%;border:none;pointer-events:none;z-index:1;"></iframe>`;
+      mediaMarkup = `<iframe class="hero-video hero-iframe" src="${escapeAttr(parsed.embedUrl)}" referrerpolicy="strict-origin-when-cross-origin" data-watch-url="${escapeAttr(parsed.watchUrl || state.mediaUrl)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:max(100%,178vh);height:max(100%,56.25vw,540px);min-width:100%;min-height:100%;border:none;pointer-events:none;z-index:1;"></iframe>`;
     } else {
       mediaMarkup = `<video class="hero-video" id="hero-video-${safeId}" src="${escapeAttr(state.mediaUrl)}" ${state.posterUrl ? `poster="${escapeAttr(state.posterUrl)}"` : ''} ${state.autoplay ? 'autoplay' : ''} ${state.loop ? 'loop' : ''} muted playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:${state.fit};object-position:${state.objectPositionCss};z-index:1;"></video>
     <button type="button" class="hero-video-toggle no-print" data-action="toggle-hero-video" data-video-id="hero-video-${safeId}" aria-label="Lecture ou pause de la vidéo de couverture" style="position:absolute;bottom:10px;left:12px;z-index:4;background:rgba(15,23,42,0.78);color:#fff;border:1px solid rgba(255,255,255,0.25);border-radius:999px;padding:4px 10px;font-size:11px;cursor:pointer;">Pause vidéo</button>`;
@@ -178,16 +175,19 @@ export function renderPublishedHeroHTML(
   }
 
   const veilMarkup = state.veilCss !== 'none' ? `<div class="hero-veil" style="position:absolute;inset:0;background:${state.veilCss};z-index:2;pointer-events:none;"></div>` : '';
-  const logoMarkup = state.logoUrl ? `<img class="hero-logo" src="${escapeAttr(state.logoUrl)}" alt="Logo" style="max-height:44px;max-width:160px;object-fit:contain;margin-bottom:8px;"/>` : '';
-  const creditMarkup = state.credit ? `<span class="hero-credit" style="position:absolute;bottom:8px;right:12px;z-index:4;font-size:10px;color:rgba(255,255,255,0.82);background:rgba(15,23,42,0.6);padding:2px 6px;border-radius:4px;">${sanitizeHTML(state.credit)}</span>` : '';
+  const cartouche = resolveHeroCartoucheStyle({
+    hero, primaryColor: charterColor, surfaceBackground: state.backgroundColor, pageBackground: state.backgroundColor, radiusCss: '8px',
+  });
+  const cartoucheMarkup = renderHeroCartoucheInnerHtml({
+    cartouche, hero, logoUrl: state.logoUrl,
+    titleHtml: state.title ? sanitizeHTML(state.title) : '',
+    subtitleHtml: state.subtitle ? sanitizeHTML(state.subtitle) : '',
+    titleSizePx: 24,
+  });
+  const mergedCredit = mergeHeroCredits(state.credit, hero?.logoCredit);
+  const creditMarkup = mergedCredit ? `<span class="hero-credit" style="position:absolute;bottom:8px;right:12px;z-index:4;font-size:10px;color:rgba(255,255,255,0.82);background:rgba(15,23,42,0.6);padding:2px 6px;border-radius:4px;">${sanitizeHTML(mergedCredit)}</span>` : '';
 
-  return `<header class="story-hero" id="story-hero-${safeId}" data-render-mode="${state.renderMode}" style="position:relative;width:100%;min-height:${state.heightCss};background:${escapeAttr(state.backgroundColor)};overflow:hidden;border-radius:8px;margin-bottom:14px;display:flex;flex-direction:column;justify-content:center;align-items:${alignItems};padding:24px;text-align:${state.textAlign};color:#ffffff;">
-    ${mediaMarkup}${veilMarkup}
-    <div class="hero-content" style="position:relative;z-index:3;max-width:680px;display:flex;flex-direction:column;align-items:${alignItems};gap:6px;">
-      ${logoMarkup}
-      ${state.title ? `<h1 style="margin:0;font-size:24px;font-weight:700;color:#ffffff;">${sanitizeHTML(state.title)}</h1>` : ''}
-      ${state.subtitle ? `<p style="margin:0;font-size:14px;color:rgba(255,255,255,0.92);line-height:1.45;">${sanitizeHTML(state.subtitle)}</p>` : ''}
-    </div>
-    ${creditMarkup}
+  return `<header class="story-hero" id="story-hero-${safeId}" data-render-mode="${state.renderMode}" style="position:relative;width:100%;min-height:${state.heightCss};background:${escapeAttr(state.backgroundColor)};overflow:hidden;border-radius:8px;margin-bottom:14px;display:flex;flex-direction:column;justify-content:center;align-items:${alignItems};padding:24px;text-align:${state.textAlign};color:${cartouche.titleColor};">
+    ${mediaMarkup}${veilMarkup}${cartoucheMarkup}${extraBottomHtml}${creditMarkup}
   </header>`;
 }

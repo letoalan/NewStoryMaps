@@ -11,6 +11,7 @@ export type ProjectMode = 'storymap' | 'rich-document' | 'brochure';
 
 export interface ProjectBrand {
   logo?: string;
+  logoCredit?: string;
   primaryFont?: string;
   secondaryFont?: string;
   fontTitle?: string;
@@ -31,6 +32,7 @@ export type BlockType =
   | 'callout'
   | 'gallery'
   | 'button'
+  | 'hero-nav'
   | 'form';
 
 export type NarrativeBindingAction = 'highlight' | 'zoom' | 'filter' | 'overview';

@@ -4,8 +4,13 @@
 
 import type { Block, MapFeature, MapView, NarrativeBinding, Page, ProjectMap } from '../types/project';
 
-export function createDefaultProjectMap(id = `map-${Date.now()}`, name = 'Carte principale'): ProjectMap {
+export function createDefaultProjectMap(
+  id = `map-${Date.now()}`,
+  name = 'Carte principale',
+  accentColor = '#0b7fb0'
+): ProjectMap {
   const featId = `feat-${id}-1`;
+  const col = accentColor || '#0b7fb0';
   return {
     id,
     name,
@@ -23,14 +28,14 @@ export function createDefaultProjectMap(id = `map-${Date.now()}`, name = 'Carte 
         name: 'Points d’intérêt',
         visible: true,
         opacity: 1,
-        color: '#0b7fb0',
+        color: col,
         features: [
           {
             id: featId,
             name: 'Repère initial',
             geometryType: 'Point',
             coordinates: [2.3522, 48.8566],
-            color: '#0b7fb0',
+            color: col,
             numberIndex: 1,
           },
         ],

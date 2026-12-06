@@ -70,6 +70,11 @@ export const BLOCK_RENDER_MATRIX: Record<BlockType, BlockCapabilityEntry> = {
     profiles: { editor: 'interactive', web: 'interactive', presentation: 'interactive', print: 'converted' },
     staticFallback: 'Exclu en mode Brochure et StoryMap (réservé au mode page web)',
   },
+  'hero-nav': {
+    type: 'hero-nav', category: 'Texte', allowedModes: ['rich-document'],
+    profiles: { editor: 'interactive', web: 'interactive', presentation: 'interactive', print: 'converted' },
+    staticFallback: 'Exclu en mode Brochure et StoryMap (intégré au Hero web)',
+  },
   form: {
     type: 'form', category: 'Documentation', allowedModes: ['rich-document'],
     profiles: { editor: 'interactive', web: 'interactive', presentation: 'interactive', print: 'converted' },

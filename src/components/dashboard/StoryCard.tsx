@@ -21,7 +21,7 @@ export const StoryCard: React.FC<StoryCardProps> = ({ item, onOpen, onPlay, onDe
     year: 'numeric',
   });
 
-  const modeLabel = item.mode === 'rich-document' ? 'Document' : item.mode === 'brochure' ? 'Brochure' : 'StoryMap';
+  const modeLabel = item.mode === 'rich-document' ? 'Page Web' : item.mode === 'brochure' ? 'Brochure' : 'StoryMap';
   const modeBadgeStyle: React.CSSProperties = item.mode === 'rich-document'
     ? { background: '#7e22ce', color: '#fff', fontWeight: 600 }
     : item.mode === 'brochure'

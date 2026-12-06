@@ -8,8 +8,9 @@ import { StoryFont, RouteLineStyle, MarkerShape } from '../../types/story';
 import { VehicleType } from '../../types/theme';
 import { DEFAULT_THEME_TOKENS, extractProjectThemeTokens, measureColorContrast } from '../../core/themeResolver';
 import { applyCharterToStory } from '../../core/graphicCharter';
+import { autoCutoutLogo } from '../../core/logoCutout';
 import { VEHICLE_CATALOG } from '../../core/vehicleCatalog';
-import { parseVideoEmbedUrl, cleanGoogleRedirectUrl } from '../../core/videoEmbed';
+import { SettingsHeroTab } from './SettingsHeroTab';
 import { CharterImportModal } from './CharterImportModal';
 import { X, Settings, Palette, Image, Navigation, RotateCcw, AlertTriangle, FileCode } from 'lucide-react';
 
@@ -35,10 +36,10 @@ export const SettingsModal: React.FC<{ isOpen: boolean; onClose: () => void }> =
 
   const updateTheme = (patch: Partial<typeof tok>, logoUrl?: string) => {
     const nextTok = { ...tok, ...patch }, nextAccent = nextTok.accentColor || nextTok.primaryColor;
-    const nextHero = story.hero ? { ...story.hero, veilColor: (!story.hero.veilColor || story.hero.veilColor === '#0f172a' || story.hero.veilColor === tok.primaryColor) ? nextTok.primaryColor : story.hero.veilColor, backgroundColor: nextTok.primaryColor, logoUrl: logoUrl !== undefined ? logoUrl : (story.hero.logoUrl || story.brand?.logo) } : undefined;
+    const nextHero = story.hero ? { ...story.hero, veilColor: (!story.hero.veilColor || story.hero.veilColor === '#0f172a' || story.hero.veilColor === tok.primaryColor) ? nextTok.primaryColor : story.hero.veilColor, backgroundColor: nextTok.primaryColor, logoUrl: logoUrl !== undefined ? logoUrl : (story.hero.logoUrl || story.brand?.logo), ...(patch.logoCredit !== undefined ? { logoCredit: patch.logoCredit } : {}) } : undefined;
     updateStory({
       themeTokens: nextTok, ...(nextHero ? { hero: nextHero } : {}),
-      brand: { primaryColor: nextTok.primaryColor, secondaryColor: nextTok.secondaryColor, fontTitle: nextTok.headingFont, fontBody: nextTok.bodyFont, logo: logoUrl !== undefined ? logoUrl : story.brand?.logo },
+      brand: { primaryColor: nextTok.primaryColor, secondaryColor: nextTok.secondaryColor, fontTitle: nextTok.headingFont, fontBody: nextTok.bodyFont, logo: logoUrl !== undefined ? logoUrl : story.brand?.logo, logoCredit: nextTok.logoCredit ?? story.brand?.logoCredit },
       appearance: { ...app, accentColor: nextAccent, font: (nextTok.bodyFont as StoryFont) || app.font, headingFont: nextTok.headingFont, bodyFont: nextTok.bodyFont, panelBackground: nextTok.surfaceBackground, textColor: nextTok.textColor },
     });
   };
@@ -47,7 +48,11 @@ export const SettingsModal: React.FC<{ isOpen: boolean; onClose: () => void }> =
     const f = e.target.files?.[0];
     if (!f) return;
     const reader = new FileReader();
-    reader.onload = () => updateTheme({}, String(reader.result || ''));
+    reader.onload = async () => {
+      const raw = String(reader.result || '');
+      const processed = hero.logoAutoCutout !== false ? await autoCutoutLogo(raw) : raw;
+      updateTheme({}, processed);
+    };
     reader.readAsDataURL(f);
   };
 
@@ -72,7 +77,11 @@ export const SettingsModal: React.FC<{ isOpen: boolean; onClose: () => void }> =
           {tab === 'theme' && (
             <>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <div><label style={{ fontWeight: 600, display: 'block', marginBottom: '4px' }}>Logo (URL ou fichier)</label><input type="text" className="input" value={story.brand?.logo || ''} onChange={(e) => updateTheme({}, e.target.value)} placeholder="https://..." /></div>
+                <div>
+                  <label style={{ fontWeight: 600, display: 'block', marginBottom: '4px' }}>Logo (lien web ou fichier)</label>
+                  <input type="text" className="input" value={story.brand?.logo || ''} onChange={(e) => updateTheme({}, e.target.value)} placeholder="https://..." />
+                  <input type="text" className="input" value={tok.logoCredit || story.brand?.logoCredit || ''} onChange={(e) => updateTheme({ logoCredit: e.target.value })} placeholder="Citation / source externe du logo…" style={{ marginTop: '4px', fontSize: '11px' }} />
+                </div>
                 <div><label style={{ fontWeight: 600, display: 'block', marginBottom: '4px' }}>Importer un logo</label><input type="file" accept="image/*" onChange={handleLogoUpload} style={{ fontSize: '11px' }} /></div>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
@@ -114,34 +123,11 @@ export const SettingsModal: React.FC<{ isOpen: boolean; onClose: () => void }> =
           )}
 
           {tab === 'hero' && (
-            <>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600, cursor: 'pointer' }}>
-                <input type="checkbox" checked={hero.enabled} onChange={(e) => updateStory({ hero: { ...hero, enabled: e.target.checked } })} />
-                <span>Activer la couverture Hero d’ouverture</span>
-              </label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <div><label style={{ fontWeight: 600 }}>Type de média</label><select className="select" style={{ width: '100%' }} value={hero.mediaType} onChange={(e) => updateStory({ hero: { ...hero, mediaType: e.target.value as any } })}><option value="photo">Photographie</option><option value="video">Vidéo (avec poster)</option><option value="none">Couleur unie</option></select></div>
-                <div><label style={{ fontWeight: 600 }}>Hauteur</label><select className="select" style={{ width: '100%' }} value={hero.heightPreset || 'medium'} onChange={(e) => updateStory({ hero: { ...hero, heightPreset: e.target.value as any } })}><option value="compact">Compacte</option><option value="medium">Moyenne</option><option value="tall">Haute</option><option value="fullscreen">Plein écran</option></select></div>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: '8px', alignItems: 'end' }}>
-                <div><label style={{ fontWeight: 600 }}>URL du média (YouTube, Vimeo ou vidéo MP4)</label><input type="text" className="input" value={hero.mediaUrl || ''} onChange={(e) => { const c = cleanGoogleRedirectUrl(e.target.value); const p = parseVideoEmbedUrl(c); updateStory({ hero: { ...hero, mediaUrl: c, mediaType: p.isEmbed || /\.(mp4|webm|ogg|mov)$/i.test(c) ? 'video' : hero.mediaType } }); }} placeholder="https://youtu.be/... ou https://..." /></div>
-                <div><label style={{ fontWeight: 600 }}>Ou importer un fichier</label><input type="file" accept="image/*,video/mp4,video/webm,video/ogg" onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; const isVid = (f.type && f.type.startsWith('video/')) || /\.(mp4|webm|ogg|mov|m4v)$/i.test(f.name); const r = new FileReader(); r.onload = () => updateStory({ hero: { ...hero, enabled: true, mediaType: isVid ? 'video' : 'photo', mediaUrl: String(r.result || '') } }); r.readAsDataURL(f); }} style={{ fontSize: '10.5px' }} /></div>
-              </div>
-              {hero.mediaType === 'video' && (
-                <div><label style={{ fontWeight: 600 }}>Image de repli obligatoire pour l’impression (posterUrl)</label><input type="text" className="input" value={hero.posterUrl || ''} onChange={(e) => updateStory({ hero: { ...hero, posterUrl: cleanGoogleRedirectUrl(e.target.value) } })} placeholder="URL image poster pour brochure A4" /></div>
-              )}
-              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr', gap: '8px', alignItems: 'end' }}>
-                <div>
-                  <label style={{ fontWeight: 600 }}>Voile (Charte)</label>
-                  <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
-                    <input type="color" value={hero.veilColor || tok.primaryColor} onChange={(e) => updateStory({ hero: { ...hero, veilColor: e.target.value } })} style={{ height: '28px', width: '38px', padding: 0 }} />
-                    <button type="button" className="btn btn-ghost btn-xs" onClick={() => updateStory({ hero: { ...hero, veilColor: tok.primaryColor } })}>Charte</button>
-                  </div>
-                </div>
-                <div><label style={{ fontWeight: 600 }}>Opacité ({Math.round((hero.veilOpacity ?? 0.45) * 100)}%)</label><input type="range" min={0} max={0.9} step={0.05} value={hero.veilOpacity ?? 0.45} onChange={(e) => updateStory({ hero: { ...hero, veilOpacity: Number(e.target.value) } })} style={{ width: '100%' }} /></div>
-                <div><label style={{ fontWeight: 600 }}>Crédit / Source</label><input type="text" className="input" value={hero.credit || ''} onChange={(e) => updateStory({ hero: { ...hero, credit: e.target.value } })} placeholder="© Source" /></div>
-              </div>
-            </>
+            <SettingsHeroTab
+              hero={hero} primaryColor={tok.primaryColor} brandLogo={story.brand?.logo}
+              onUpdateHero={(patch) => updateStory({ hero: { ...hero, ...patch }, ...(patch.logoCredit !== undefined ? { themeTokens: { ...tok, logoCredit: patch.logoCredit }, brand: { ...story.brand, logoCredit: patch.logoCredit } } : {}) })}
+              onUpdateLogo={(logoUrl) => updateTheme({}, logoUrl)}
+            />
           )}
 
           {tab === 'route' && (

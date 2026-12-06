@@ -120,7 +120,7 @@ export async function buildAfeStaticSiteBundle(story: StoryMap, options: AfeBund
           return pid ? { kind: 'image', photoId: pid, caption: sanitizeHTML(String(d.caption || '')), alt: String(d.alt || '') } : null;
         }).filter((x): x is Record<string, unknown> => x !== null);
       }
-      if (b.type === 'button' || b.type === 'form') return [];
+      if (b.type === 'button' || b.type === 'hero-nav' || b.type === 'form') return [];
       const html = sanitizeHTML(String(d.text || ''));
       return html ? [{ kind: 'paragraph', html }] : [];
     });

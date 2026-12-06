@@ -12,6 +12,8 @@ import { generateStandaloneHTML, extractStoryFromHTML } from '../src/core/publis
 import { generateDocumentHTML } from '../src/core/publishDocument.ts';
 import { analyzeStoryForOptimization, optimizeStandaloneHTML, cleanStoryBoilerplate } from '../src/core/htmlOptimizer.ts';
 import { buildAfeStaticSiteBundle } from '../src/core/afeBundleBuilder.ts';
+import { runWebAudit, applyWebImprovements } from '../src/core/webFinalizer.ts';
+import { runBrochurePdfAudit, applyBrochurePdfImprovements } from '../src/core/brochureFinalizer.ts';
 
 console.log('=== VÉRIFICATION WYSIWYG, GRILLE STORYMAP & OPTIMISEUR AFE ===\n');
 
@@ -138,6 +140,47 @@ console.log('3. Test optimiseur de sortie HTML et bundle modulaire AFE ZIP...');
     }
   }
   console.log(`   -> Optimiseur HTML & Bundle modulaire AFE (${bundle.fileCount} fichiers, ${bundle.assetCount} asset(s) dédupliqués) : OK.`);
+}
+
+// 4. Modules spécialisés Page Web & Brochure PDF + renommage UI
+console.log('4. Test modules finalisation Page Web / Brochure PDF et libellés UI...');
+{
+  for (const f of ['src/components/dialogs/NewStoryModal.tsx', 'src/components/dialogs/BrochureModal.tsx', 'src/components/document/DocumentEditor.tsx', 'src/components/dashboard/StoryCard.tsx', 'public/landing.html']) {
+    const s = fs.readFileSync(f, 'utf8');
+    assert.ok(!s.includes('Brochure A4'), `${f} ne doit plus afficher "Brochure A4"`);
+  }
+  assert.ok(fs.readFileSync('src/components/dialogs/NewStoryModal.tsx', 'utf8').includes('Page Web'));
+
+  const webDoc = createNewStory('Site Demo');
+  webDoc.mode = 'rich-document'; webDoc.subtitle = '';
+  webDoc.pages = [{ id: 'p1', title: 'P1', layout: { format: 'responsive', gridColumns: 6, gridRows: 8 }, blocks: [
+    { id: 'img1', type: 'image', x: 0, y: 0, w: 3, h: 2, data: { url: 'https://example.com/1.jpg', caption: 'Belvédère' } },
+    { id: 'btn1', type: 'button', x: 3, y: 0, w: 2, h: 1, data: { label: 'Suivant', triggerType: 'page', targetPageIndex: 9 } },
+    { id: 'emp1', type: 'text', x: 0, y: 2, w: 2, h: 1, data: { text: '' } },
+  ] }];
+  const wAudit = runWebAudit(webDoc);
+  assert.ok(wAudit.issues.some((i) => i.code === 'IMG_NO_ALT') && wAudit.issues.some((i) => i.code === 'BTN_BAD_PAGE'));
+  const wFixed = await applyWebImprovements(webDoc, { compressImages: false });
+  assert.ok(wFixed.story.subtitle.length > 0, 'Sous-titre SEO auto-généré');
+  assert.equal(wFixed.story.pages[0].blocks[0].data.alt, 'Belvédère');
+  assert.equal(wFixed.story.pages[0].blocks[1].data.targetPageIndex, 0);
+  assert.equal(wFixed.story.pages[0].blocks.length, 2, 'Bloc vide retiré');
+
+  const broch = createNewStory('Brochure Demo');
+  broch.mode = 'brochure'; broch.format = 'screen-16-9';
+  broch.maps = [{ id: 'm1', name: 'Carte', mapStyle: 'positron', view: { center: [2.3, 48.8], zoom: 11 } }];
+  broch.pages = [{ id: 'p1', title: 'P1', layout: { format: 'screen-16-9', gridColumns: 6, gridRows: 8, marginMm: 6 }, blocks: [
+    { id: 'bw', type: 'button', x: 0, y: 0, w: 2, h: 1, data: { label: 'Clic' } },
+    { id: 'bg', type: 'gallery', x: 2, y: 0, w: 2, h: 2, data: { images: ['https://example.com/a.jpg', 'https://example.com/b.jpg'] } },
+    { id: 'bm', type: 'map', x: 0, y: 2, w: 4, h: 3, data: { mapId: 'm1' } },
+  ] }];
+  const bAudit = runBrochurePdfAudit(broch);
+  assert.ok(bAudit.webOnlyBlocksCount === 1 && bAudit.findings.some((f) => f.category === 'layout'));
+  const bFixed = await applyBrochurePdfImprovements(broch, { highResPrintCompress: false });
+  assert.equal(bFixed.story.format, 'a4-portrait');
+  assert.equal(bFixed.story.pages[0].blocks.some((b) => b.type === 'button' || b.type === 'gallery'), false, 'Blocs web/galeries convertis pour PDF');
+  assert.ok(String(bFixed.story.pages[0].blocks.find((b) => b.type === 'map')?.data.caption).includes('OpenStreetMap'));
+  console.log('   -> Modules Page Web & Brochure PDF et libellés UI : OK.');
 }
 
 console.log('\n✅ TOUTES LES VÉRIFICATIONS WYSIWYG, GRILLE STORYMAP & OPTIMISEUR AFE SONT AU VERT !');

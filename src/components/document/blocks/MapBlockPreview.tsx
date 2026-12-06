@@ -37,7 +37,8 @@ export const MapBlockPreview: React.FC<MapBlockPreviewProps> = ({ block, onChang
   const caption = (block.data.caption as string) || '';
   const binding = block.binding;
 
-  const maps: ProjectMap[] = story?.maps && story.maps.length > 0 ? story.maps : [createDefaultProjectMap()];
+  const charterPrim = visualStyle?.primaryColor || '#0b7fb0';
+  const maps: ProjectMap[] = story?.maps && story.maps.length > 0 ? story.maps : [createDefaultProjectMap(undefined, undefined, charterPrim)];
   const requestedMapId = (binding?.mapId || block.data.mapId) as string | undefined;
   const isMapMissing = !!requestedMapId && !maps.some((m) => m.id === requestedMapId);
   const targetMap: ProjectMap = (!isMapMissing && requestedMapId ? maps.find((m) => m.id === requestedMapId) : maps[0]) || maps[0];
@@ -82,7 +83,7 @@ export const MapBlockPreview: React.FC<MapBlockPreviewProps> = ({ block, onChang
     map.setStyle(resolveMapStyle(targetMap.mapStyle));
     const handleStyleLoad = () => {
       markersRef.current.forEach((m) => m.remove());
-      markersRef.current = renderSceneLayersOnMap(map, targetMap, binding?.targetFeatureId, undefined, story?.appearance?.routeStyle);
+      markersRef.current = renderSceneLayersOnMap(map, targetMap, binding?.targetFeatureId, undefined, story?.appearance?.routeStyle, charterPrim);
     };
     if (map.isStyleLoaded()) handleStyleLoad();
     else map.once('style.load', handleStyleLoad);
@@ -108,7 +109,7 @@ export const MapBlockPreview: React.FC<MapBlockPreviewProps> = ({ block, onChang
     if (!map) return;
     const rStyle = story?.appearance?.routeStyle;
     markersRef.current.forEach((m) => m.remove());
-    markersRef.current = renderSceneLayersOnMap(map, targetMap, binding?.targetFeatureId, undefined, rStyle);
+    markersRef.current = renderSceneLayersOnMap(map, targetMap, binding?.targetFeatureId, undefined, rStyle, charterPrim);
 
     vehicleCtrlRef.current?.destroy();
     vehicleMarkerRef.current?.remove();
@@ -144,7 +145,7 @@ export const MapBlockPreview: React.FC<MapBlockPreviewProps> = ({ block, onChang
         map.flyTo({ center, zoom: 14, pitch: targetMap.view?.pitch || 0, bearing: targetMap.view?.bearing || 0, essential: true });
       }
     }
-  }, [targetMap, binding?.targetFeatureId, binding?.action, isEditable, story?.routeAnimation, story?.appearance?.routeStyle]);
+  }, [targetMap, binding?.targetFeatureId, binding?.action, isEditable, story?.routeAnimation, story?.appearance?.routeStyle, charterPrim]);
 
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column', position: 'relative', overflow: 'hidden', borderRadius: visualStyle?.radiusCss ?? 'var(--r)' }}>
@@ -157,7 +158,7 @@ export const MapBlockPreview: React.FC<MapBlockPreviewProps> = ({ block, onChang
           <div ref={mapContainerRef} style={{ width: '100%', height: '100%', position: 'absolute', inset: 0 }} />
         )}
         {binding && (
-          <div style={{ position: 'absolute', top: '8px', left: '8px', display: 'flex', alignItems: 'center', gap: '4px', background: 'rgba(11, 127, 176, 0.92)', color: '#fff', padding: '3px 8px', borderRadius: '999px', fontSize: '10px', fontWeight: 600, zIndex: 10 }}>
+          <div style={{ position: 'absolute', top: '8px', left: '8px', display: 'flex', alignItems: 'center', gap: '4px', background: charterPrim, color: '#fff', padding: '3px 8px', borderRadius: '999px', fontSize: '10px', fontWeight: 600, zIndex: 10 }}>
             <Link2 size={11} /> <span>{binding.numberIndex ? `#${binding.numberIndex} ` : ''}{binding.action || 'focus'}</span>
           </div>
         )}

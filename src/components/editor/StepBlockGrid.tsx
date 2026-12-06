@@ -7,7 +7,7 @@ import { Block, BlockType } from '../../types/project';
 import { StoryMap } from '../../types/story';
 import { BlockVisualOverride } from '../../types/theme';
 import { STEP_GRID_COLS, STEP_GRID_ROWS, STEP_BLOCK_CATALOG } from '../../core/stepBlocks';
-import { addBlock, expandBlock, shrinkBlock, duplicateBlock, deleteBlock } from '../../core/grid';
+import { addBlock, expandBlock, shrinkBlock, shrinkBlockFromDirection, duplicateBlock, deleteBlock } from '../../core/grid';
 import { convertBlockTypePreservingContent } from '../../core/blockCatalog';
 import { resolveVisualStyle } from '../../core/themeResolver';
 import { BlockContextMenu } from '../document/BlockContextMenu';
@@ -71,7 +71,10 @@ export const StepBlockGrid: React.FC<StepBlockGridProps> = ({
     const r = expandBlock(blocks, id, dir, cols, rows);
     if (r.success) emit(r.blocks); else if (r.error) alert(r.error);
   };
-  const handleShrink = (id: string) => { const r = shrinkBlock(blocks, id); if (r.success) emit(r.blocks); };
+  const handleShrink = (id: string, dir?: 'right' | 'down' | 'left' | 'up') => {
+    const r = dir ? shrinkBlockFromDirection(blocks, id, dir) : shrinkBlock(blocks, id);
+    if (r.success) emit(r.blocks); else if (r.error) alert(r.error);
+  };
   const handleDuplicate = (id: string) => { const r = duplicateBlock(blocks, id, cols, rows); if (r.success) emit(r.blocks); else if (r.error) alert(r.error); };
   const handleDelete = (id: string) => {
     emit(deleteBlock(blocks, id));
@@ -158,7 +161,7 @@ export const StepBlockGrid: React.FC<StepBlockGridProps> = ({
                 block={b} mode="rich-document" customItems={STEP_BLOCK_CATALOG}
                 onChangeType={(t) => handleTypeChange(b.id, t)}
                 onExpand={(d) => handleExpand(b.id, d)}
-                onShrink={() => handleShrink(b.id)}
+                onShrink={(d) => handleShrink(b.id, d)}
                 onDuplicate={() => handleDuplicate(b.id)}
                 onDelete={() => handleDelete(b.id)}
                 onOpenInspector={(tab) => setInspectedBlock({ id: b.id, tab })}

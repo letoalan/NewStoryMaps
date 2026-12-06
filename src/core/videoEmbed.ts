@@ -6,6 +6,8 @@ export interface ParsedVideoEmbed {
   type: 'youtube' | 'vimeo' | 'direct';
   embedUrl: string;
   isEmbed: boolean;
+  thumbnailUrl?: string;
+  watchUrl?: string;
 }
 
 export function parseVideoEmbedUrl(rawUrl?: string): ParsedVideoEmbed {
@@ -19,6 +21,8 @@ export function parseVideoEmbedUrl(rawUrl?: string): ParsedVideoEmbed {
       type: 'youtube',
       embedUrl: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&controls=0&showinfo=0&rel=0&iv_load_policy=3&disablekb=1&playsinline=1`,
       isEmbed: true,
+      thumbnailUrl: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+      watchUrl: `https://www.youtube.com/watch?v=${id}`,
     };
   }
 
@@ -28,6 +32,7 @@ export function parseVideoEmbedUrl(rawUrl?: string): ParsedVideoEmbed {
       type: 'vimeo',
       embedUrl: `https://player.vimeo.com/video/${vm[1]}?autoplay=1&muted=1&loop=1&background=1&controls=0&playsinline=1`,
       isEmbed: true,
+      watchUrl: `https://vimeo.com/${vm[1]}`,
     };
   }
 

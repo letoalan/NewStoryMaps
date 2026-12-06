@@ -4,6 +4,7 @@
 
 import React from 'react';
 import type { GraphicCharterDoc, CharterContextType } from '../../types/graphicCharter';
+import { getCharterLogoForContext } from '../../core/charterContext';
 import { Upload, Edit3, CheckCircle2 } from 'lucide-react';
 
 interface CharterPreviewCardProps {
@@ -17,11 +18,12 @@ interface CharterPreviewCardProps {
 }
 
 export const CharterPreviewCard: React.FC<CharterPreviewCardProps> = ({
-  label, icon, doc, isActive, onSelect, onFileUpload,
+  contextType, label, icon, doc, isActive, onSelect, onFileUpload,
 }) => {
   const colors = doc?.colors;
   const typo = doc?.typography;
   const isLoaded = Boolean(doc);
+  const resolvedLogo = doc ? getCharterLogoForContext(doc, contextType) : null;
 
   const handleInput = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
@@ -62,12 +64,17 @@ export const CharterPreviewCard: React.FC<CharterPreviewCardProps> = ({
         </div>
       </div>
 
-      <div>
-        <div style={{ fontWeight: 600, fontSize: '13px', fontFamily: typo?.heading?.family || 'inherit', color: colors?.primary || 'inherit' }}>
-          {doc?.project?.name || 'Non défini'}
-        </div>
-        <div style={{ fontSize: '10px', opacity: 0.8, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {doc?.project?.values || doc?.project?.description || 'En attente de fichier JSON'}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        {resolvedLogo && (
+          <img src={resolvedLogo} alt={`Logo ${label}`} style={{ width: '26px', height: '26px', objectFit: 'contain', borderRadius: '4px', background: 'rgba(128,128,128,0.12)', padding: '2px', flexShrink: 0 }} />
+        )}
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div style={{ fontWeight: 600, fontSize: '13px', fontFamily: typo?.heading?.family || 'inherit', color: colors?.primary || 'inherit', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {doc?.project?.name || 'Non défini'}
+          </div>
+          <div style={{ fontSize: '10px', opacity: 0.8, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {doc?.project?.values || doc?.project?.description || 'En attente de fichier JSON'}
+          </div>
         </div>
       </div>
 

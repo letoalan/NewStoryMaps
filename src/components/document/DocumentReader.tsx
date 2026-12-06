@@ -8,6 +8,11 @@ import { PageGrid } from './PageGrid';
 import { PageFormat } from '../../types/grid';
 import { Page } from '../../types/project';
 import { ReaderProfile, shouldIgnoreReaderKeyEvent, computeNextPageIndex } from '../../core/readerNavigation';
+import { isHeroMenuSlidesMode } from '../../core/heroMenuNav';
+import { collectAttachedHeroNavBlocks } from '../../core/heroNavBlocks';
+import { resolveVisualStyle } from '../../core/themeResolver';
+import { HeroSection } from './HeroSection';
+import { HeroNavPreviewBar } from './HeroNavPreviewBar';
 import { ChevronLeft, ChevronRight, Maximize, Minimize, X, List, Columns, Rows, Monitor } from 'lucide-react';
 
 export type { ReaderProfile };
@@ -28,7 +33,12 @@ export const DocumentReader: React.FC<{ onExit: () => void }> = ({ onExit }) => 
   const totalPages = pages.length;
   const currentPage = pages[currentPageIndex] || pages[0];
   const currentFormat: PageFormat = currentPage?.layout.format || story?.format || 'a4-portrait';
+  const isHeroMenu = story?.mode !== 'brochure' && isHeroMenuSlidesMode(story);
+  const page0Hero = pages[0]?.hero?.enabled ? pages[0].hero : story?.hero?.enabled ? story.hero : undefined;
   const currentHero = currentPage?.hero?.enabled ? currentPage.hero : currentPageIndex === 0 && story?.hero?.enabled ? story.hero : undefined;
+  const navCfg = story?.documentNavigation;
+  const readerStyle = resolveVisualStyle(story, pages[0], null, 'web-interactive');
+  const attachedPage0Nav = isHeroMenu ? collectAttachedHeroNavBlocks(pages[0]?.blocks || [], page0Hero) : [];
 
   const goToPage = (targetIdx: number) => {
     const clamped = computeNextPageIndex(targetIdx, totalPages, 0);
@@ -102,20 +112,36 @@ export const DocumentReader: React.FC<{ onExit: () => void }> = ({ onExit }) => 
         </div>
       </header>
 
-      <main style={{ flex: 1, overflow: 'auto', display: 'flex', justifyContent: 'center', alignItems: profile === 'slide' ? 'center' : 'flex-start', padding: '24px' }}>
+      <main style={{ flex: 1, overflow: 'auto', display: 'flex', flexDirection: 'column', justifyContent: isHeroMenu ? 'flex-start' : 'center', alignItems: 'center', padding: '24px', gap: '16px' }}>
+        {isHeroMenu && (
+          <div style={{ width: '100%', maxWidth: '1280px', flexShrink: 0, display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {page0Hero?.enabled && <HeroSection hero={page0Hero} fallbackTitle={story?.title} fallbackSubtitle={story?.subtitle} fallbackLogo={story?.brand?.logo} outputProfile="web-interactive" isEditable={false} charterColor={readerStyle.primaryColor} heroBottomNode={attachedPage0Nav.length > 0 ? <HeroNavPreviewBar navBlocks={attachedPage0Nav} visualStyle={readerStyle} pages={pages} /> : undefined} />}
+            {attachedPage0Nav.length === 0 && <nav aria-label="Menu des diapositives" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: navCfg?.menuAlign === 'left' ? 'flex-start' : navCfg?.menuAlign === 'right' ? 'flex-end' : 'center', padding: '8px 12px', borderRadius: navCfg?.menuStyle === 'tabs' ? '0' : '12px', background: 'rgba(15,23,42,0.75)', border: '1px solid rgba(255,255,255,0.12)', position: navCfg?.stickyMenu === false ? 'static' : 'sticky', top: 0, zIndex: 20 }}>
+              {pages.map((p, i) => {
+                const act = i === currentPageIndex;
+                return (
+                  <button key={p.id || i} type="button" onClick={() => goToPage(i)} aria-current={act ? 'page' : undefined} style={{ padding: '7px 14px', borderRadius: navCfg?.menuStyle === 'tabs' ? '8px 8px 0 0' : navCfg?.menuStyle === 'solid' ? '6px' : '999px', border: `1px solid ${readerStyle.primaryColor}`, background: act ? readerStyle.primaryColor : 'transparent', color: act ? '#fff' : '#e2e8f0', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>
+                    {p.title?.trim() || `Page ${i + 1}`}
+                  </button>
+                );
+              })}
+            </nav>}
+          </div>
+        )}
         {profile === 'slide' && (
-          <div style={{ transform: 'scale(0.92)', transformOrigin: 'center center', transition: reducedMotion ? 'none' : 'transform 0.2s ease', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-            <PageGrid format={currentFormat} blocks={currentPage?.blocks || []} onChangeBlocks={() => {}} isEditable={false} story={story} page={currentPage} hero={currentHero} mode={story?.mode} outputProfile="slide" />
+          <div style={{ width: '100%', maxWidth: '1280px', transform: isHeroMenu ? 'none' : 'scale(0.92)', transformOrigin: 'top center', transition: reducedMotion ? 'none' : 'transform 0.2s ease', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+            <PageGrid format={story?.mode === 'rich-document' && story?.format === 'responsive' ? 'responsive' : currentFormat} blocks={currentPage?.blocks || []} onChangeBlocks={() => {}} isEditable={false} story={story} page={currentPage} hero={currentHero} mode={story?.mode} outputProfile="slide" hideHeroBlocks={isHeroMenu && currentPageIndex === 0} />
           </div>
         )}
         {(profile === 'vertical' || profile === 'horizontal') && (
-          <div style={{ display: 'flex', flexDirection: profile === 'vertical' ? 'column' : 'row', gap: '32px', alignItems: profile === 'vertical' ? 'center' : 'flex-start' }}>
+          <div style={{ width: '100%', overflowX: profile === 'horizontal' ? 'auto' : undefined, display: 'flex', flexDirection: profile === 'vertical' ? 'column' : 'row', gap: '32px', alignItems: profile === 'vertical' ? 'center' : 'flex-start' }}>
             {pages.map((p, idx) => {
               const pHero = p.hero?.enabled ? p.hero : idx === 0 && story?.hero?.enabled ? story.hero : undefined;
+              const pFmt = story?.mode === 'rich-document' && story?.format === 'responsive' ? 'responsive' : (p.layout.format || currentFormat);
               return (
-                <div key={p.id} id={`reader-page-${idx}`} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+                <div key={p.id} id={`reader-page-${idx}`} style={{ width: profile === 'vertical' ? '100%' : 'min(90vw, 1180px)', maxWidth: '1280px', flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
                   <span style={{ fontSize: '11px', color: '#94a3b8' }}>Page {idx + 1} — {p.title}</span>
-                  <PageGrid format={p.layout.format || currentFormat} blocks={p.blocks || []} onChangeBlocks={() => {}} isEditable={false} story={story} page={p} hero={pHero} mode={story?.mode} outputProfile="web-interactive" />
+                  <PageGrid format={pFmt} blocks={p.blocks || []} onChangeBlocks={() => {}} isEditable={false} story={story} page={p} hero={pHero} mode={story?.mode} outputProfile="web-interactive" hideHeroBlocks={isHeroMenu && idx === 0} />
                 </div>
               );
             })}

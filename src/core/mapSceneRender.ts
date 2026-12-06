@@ -57,19 +57,20 @@ export function getFeatureCenter(f: MapFeature): [number, number] | null {
   return null;
 }
 
-/** Construit la FeatureCollection GeoJSON des lignes et polygones visibles d'une scène */
-export function buildSceneGeoJSON(
-  projectMap: ProjectMap,
-  highlightedFeatureId?: string,
-  routeStyle?: RouteLineStyle
-): SceneFeatureCollection {
-  const features: SceneGeoJSONFeature[] = [];
+function resolveFeatureColor(f: MapFeature, layerColor?: string, isHighlighted = false, fallbackColor?: string): string {
+  if (isHighlighted) return '#e11d48';
+  const fb = fallbackColor || '#0b7fb0';
+  return f.color && (!fallbackColor || f.color !== '#0b7fb0') ? f.color : layerColor && (!fallbackColor || layerColor !== '#0b7fb0') ? layerColor : fb;
+}
 
+/** Construit la FeatureCollection GeoJSON des lignes et polygones visibles d'une scène */
+export function buildSceneGeoJSON(projectMap: ProjectMap, highlightedFeatureId?: string, routeStyle?: RouteLineStyle, fallbackColor?: string): SceneFeatureCollection {
+  const features: SceneGeoJSONFeature[] = [];
   for (const layer of projectMap.layers || []) {
     if (!layer.visible) continue;
     for (const f of layer.features || []) {
       const isHighlighted = Boolean(highlightedFeatureId && f.id === highlightedFeatureId);
-      const color = isHighlighted ? '#e11d48' : f.color || layer.color || '#0b7fb0';
+      const color = resolveFeatureColor(f, layer.color, isHighlighted, fallbackColor);
       const coords = f.geometryType === 'LineString' && Array.isArray(f.coordinates)
         ? expandRouteCoordsByStyle(f.coordinates as Array<[number, number]>, routeStyle)
         : f.coordinates;
@@ -99,10 +100,11 @@ export function renderSceneLayersOnMap(
   projectMap: ProjectMap,
   highlightedFeatureId?: string,
   draftVertices?: [number, number][],
-  routeStyle?: RouteLineStyle
+  routeStyle?: RouteLineStyle,
+  fallbackColor?: string
 ): Marker[] {
   const markers: Marker[] = [];
-  const geojson = buildSceneGeoJSON(projectMap, highlightedFeatureId, routeStyle);
+  const geojson = buildSceneGeoJSON(projectMap, highlightedFeatureId, routeStyle, fallbackColor);
 
   if (draftVertices && draftVertices.length >= 2) {
     geojson.features.push({
@@ -172,12 +174,12 @@ export function renderSceneLayersOnMap(
       const center = getFeatureCenter(f);
       if (!center) continue;
       const isHighlighted = Boolean(highlightedFeatureId && f.id === highlightedFeatureId);
-      const color = isHighlighted ? '#e11d48' : f.color || layer.color || '#0b7fb0';
+      const color = resolveFeatureColor(f, layer.color, isHighlighted, fallbackColor);
       const numTxt = isDarkColor(color) ? '#ffffff' : '#111827';
       const numBdr = isDarkColor(color) ? '#ffffff' : '#111827';
 
       const el = document.createElement('div');
-      el.style.cssText = `width:${ isHighlighted ? 26 : 22 }px;height:${ isHighlighted ? 26 : 22 }px;border-radius:50%;background:${color};color:${numTxt};border:2px solid ${numBdr};box-shadow:0 2px 6px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;cursor:pointer;`;
+      el.style.cssText = `width:${isHighlighted ? 26 : 22}px;height:${isHighlighted ? 26 : 22}px;border-radius:50%;background:${color};color:${numTxt};border:2px solid ${numBdr};box-shadow:0 2px 6px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;cursor:pointer;`;
       el.textContent = String(f.numberIndex || 1);
       el.title = `${f.name} (${f.geometryType})`;
 

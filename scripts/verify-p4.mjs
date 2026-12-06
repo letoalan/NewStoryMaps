@@ -69,8 +69,9 @@ function testRichDocumentPublishAndRoundtrip() {
   assert.ok(html.includes('new maplibregl.Map'), 'Doit instancier MapLibre');
   assert.ok(html.includes('data-action="narrative-binding"'), 'Doit utiliser data-action pour les liaisons narratives (C01)');
   assert.ok(!html.includes('onclick="triggerNarrativeBinding'), 'Aucun onclick inline pour les liaisons narratives (C01)');
-  assert.ok(html.includes('data-profile="slide"'), 'Doit proposer le profil slide par data-profile (C01)');
-  assert.ok(html.includes('id="toc-drawer"'), 'Doit inclure le sommaire');
+  assert.ok(html.includes('class="fullscreen-flow"'), 'Doit afficher le document plein navigateur sans interface externe');
+  assert.ok(!html.includes('id="toc-drawer"') && !html.includes('<footer id="slide-footer">'), 'Aucun header/toc/footer externe ne doit être généré');
+  assert.ok(html.includes('@media (max-width: 640px)'), 'Doit embarquer le reflow responsive mobile');
   assert.ok(html.includes('https://example.com/a.jpg?x=1&y=2'), 'Les paramètres d’URL avec & doivent être préservés (C01)');
   assert.ok(html.includes('el.getAttribute(\'data-map-id\') !== mapId'), 'C03 : filtrage ciblé sur la carte concernée uniquement');
 

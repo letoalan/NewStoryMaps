@@ -114,9 +114,9 @@ function testAccessibilityAndControls() {
     pages: [{ id: 'p1', title: 'Accueil', layout: { format: 'a4-portrait', gridColumns: 6, gridRows: 8 }, blocks: [] }],
   };
   const html = generateDocumentHTML(dummyDoc);
-  assert.ok(html.includes('aria-label="Sommaire du document"'));
-  assert.ok(html.includes('aria-expanded="false"'));
-  assert.ok(html.includes('role="group"'));
+  assert.ok(html.includes('aria-label="Accueil"'));
+  assert.ok(html.includes('class="fullscreen-flow"'));
+  assert.ok(html.includes('@media (max-width: 640px)'));
   assert.ok(html.includes('prefers-reduced-motion'));
   console.log('  -> Arbitrage clavier, navigation bornée et accessibilité ARIA validés (K03).');
 }

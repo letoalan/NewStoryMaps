@@ -108,6 +108,7 @@ export function extractProjectThemeTokens(story?: Partial<Story> | null): Shared
     mapRouteColor: tok?.mapRouteColor || tok?.secondaryColor,
     mapFeatureColor: tok?.mapFeatureColor || tok?.primaryColor,
     logo,
+    logoCredit: tok?.logoCredit || brand?.logoCredit || story?.hero?.logoCredit,
   };
 }
 
@@ -155,6 +156,7 @@ export function resolveVisualStyle(
     titleSizePx: base.titleSizePx, bodySizePx: base.bodySizePx,
     mapRouteColor: base.mapRouteColor, mapFeatureColor: base.mapFeatureColor,
     logo: charterLogo || base.logo,
+    logoCredit: base.logoCredit,
   };
 }
 
