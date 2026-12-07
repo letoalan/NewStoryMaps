@@ -6,9 +6,11 @@ import React, { useState } from 'react';
 import { useStory } from '../../context/StoryContext';
 import { PageGrid } from './PageGrid';
 import { BrochureFormatBar } from './BrochureFormatBar';
+import { PageManagerBar } from './PageManagerBar';
 import { PageFormat } from '../../types/grid';
 import { getGridDimensions, refitBlocksDetailed } from '../../core/grid';
 import { buildBrochurePdfStoryPatch } from '../../core/pdfPageFormats';
+import { movePage, duplicatePage, deletePageAt } from '../../core/pageOperations';
 import { PAGE_STRUCTURAL_TEMPLATES, previewStructuralTemplate } from '../../core/layoutTemplates';
 import { Page, Block, NarrativeBinding, ProjectMap } from '../../types/project';
 import { createDefaultProjectMap, validateNarrativeBindings } from '../../core/mapScene';
@@ -19,7 +21,7 @@ import { ShareModal } from '../dialogs/ShareModal';
 import { BrochureModal } from '../dialogs/BrochureModal';
 import { WebFinalizerModal } from '../dialogs/WebFinalizerModal';
 import { SettingsModal } from '../dialogs/SettingsModal';
-import { ArrowLeft, Save, Plus, Trash2, ChevronLeft, ChevronRight, FileText, Check, AlertCircle, Map, Play, Share2, Printer, Palette, LayoutTemplate, Undo2, Redo2, Globe } from 'lucide-react';
+import { ArrowLeft, Save, FileText, Check, AlertCircle, Map, Play, Share2, Printer, Palette, LayoutTemplate, Undo2, Redo2, Globe } from 'lucide-react';
 
 export const DocumentEditor: React.FC<{ onBack: () => void; onPlay?: () => void }> = ({ onBack, onPlay }) => {
   const { story, updateStory, saveStatus, flushSave, undo, redo, canUndo, canRedo } = useStory();
@@ -96,11 +98,9 @@ export const DocumentEditor: React.FC<{ onBack: () => void; onPlay?: () => void 
     setCurrentPageIndex(pages.length);
   };
 
-  const handleDeletePage = () => {
-    if (pages.length <= 1) return;
-    updateStory({ pages: pages.filter((_, idx) => idx !== safeIndex) });
-    setCurrentPageIndex(Math.max(0, safeIndex - 1));
-  };
+  const handleDeletePage = (idx = safeIndex) => { const r = deletePageAt(pages, idx); updateStory({ pages: r.pages }); setCurrentPageIndex(r.nextIndex); };
+  const handleDuplicatePage = (idx = safeIndex) => { const r = duplicatePage(pages, idx); updateStory({ pages: r.pages }); setCurrentPageIndex(r.nextIndex); };
+  const handleMovePage = (from: number, to: number) => { const r = movePage(pages, from, to); updateStory({ pages: r.pages }); setCurrentPageIndex(r.nextIndex); };
   const handleSaveBinding = (blockId: string, binding?: NarrativeBinding) => {
     updateStory({ pages: pages.map((page) => ({ ...page, blocks: page.blocks.map((b) => (b.id === blockId ? { ...b, binding } : b)) })) });
   };
@@ -127,18 +127,15 @@ export const DocumentEditor: React.FC<{ onBack: () => void; onPlay?: () => void 
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0, background: 'var(--surface-3)', borderRadius: 'var(--r)', padding: '2px 6px' }}>
-            <button className="btn btn-ghost btn-icon" disabled={safeIndex <= 0} onClick={() => setCurrentPageIndex((p) => Math.max(0, p - 1))}><ChevronLeft size={16} /></button>
-            <span style={{ fontSize: '12px', fontWeight: 600, padding: '0 6px', whiteSpace: 'nowrap' }}>Page {safeIndex + 1} / {pages.length}</span>
-            <input type="text" aria-label="Titre de la page" value={displayedPage.title || ''} placeholder={`Page ${safeIndex + 1}`} onChange={(e) => updateStory({ pages: pages.map((p, i) => (i === safeIndex ? { ...p, title: e.target.value } : p)) })} style={{ width: '92px', fontSize: '11px', background: 'transparent', border: 'none', borderBottom: '1px dashed var(--border)', outline: 'none', color: 'inherit', padding: '1px 4px' }} title="Titre de la page (sommaire & menu Page 0)" />
-            <button className="btn btn-ghost btn-icon" disabled={safeIndex >= pages.length - 1} onClick={() => setCurrentPageIndex((p) => Math.min(pages.length - 1, p + 1))}><ChevronRight size={16} /></button>
-          </div>
+          <PageManagerBar
+            pages={pages} currentIndex={safeIndex} onSelect={setCurrentPageIndex}
+            onRename={(i, t) => updateStory({ pages: pages.map((p, idx) => (idx === i ? { ...p, title: t } : p)) })}
+            onAdd={handleAddPage} onDuplicate={handleDuplicatePage} onDelete={handleDeletePage} onMove={handleMovePage}
+          />
           <div style={{ display: 'flex', alignItems: 'center', background: 'var(--surface-3)', borderRadius: 'var(--r)', padding: '2px 4px', gap: '2px' }}>
             <button type="button" className="btn btn-ghost btn-icon btn-xs" disabled={!canUndo} onClick={undo} title="Annuler le choix de case ou action (Ctrl+Z)"><Undo2 size={14} /></button>
             <button type="button" className="btn btn-ghost btn-icon btn-xs" disabled={!canRedo} onClick={redo} title="Rétablir (Ctrl+Y)"><Redo2 size={14} /></button>
           </div>
-          <button className="btn btn-ghost" onClick={handleAddPage}><Plus size={14} /> <span>Page</span></button>
-          {pages.length > 1 && <button className="btn btn-ghost btn-danger" onClick={handleDeletePage}><Trash2 size={14} /></button>}
           {story.mode === 'brochure' ? (
             <BrochureFormatBar pdfConfig={story.pdfPageConfig || { preset: 'a4', orientation: currentFormat === 'a4-landscape' ? 'landscape' : 'portrait', marginMm: displayedPage.layout.marginMm ?? 15 }} onChange={(next) => updateStory(buildBrochurePdfStoryPatch(pages, next))} />
           ) : (<>

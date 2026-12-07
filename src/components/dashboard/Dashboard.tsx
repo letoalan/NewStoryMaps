@@ -8,11 +8,12 @@ import { db } from '../../core/db';
 import { StoryCard } from './StoryCard';
 import { CreationIllustration } from './CreationIllustration';
 import { Header } from '../common/Header';
-import { Plus, Upload, Search, BookOpen, Archive, FileCode } from 'lucide-react';
+import { Plus, Upload, Search, BookOpen, Archive, FileCode, Wrench } from 'lucide-react';
 import { parseStoryFile, exportAllStoriesBackupZip } from '../../core/io';
 import { EXAMPLE_STORY } from '../../data/exampleStory';
 import { NewStoryModal } from '../dialogs/NewStoryModal';
 import { CharterImportModal } from '../dialogs/CharterImportModal';
+import { RecoveryModal } from '../dialogs/RecoveryModal';
 
 import { ProjectMode } from '../../types/project';
 import { CreateStoryOptions } from '../../types/context';
@@ -27,8 +28,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenStory, onPlayStory, 
   const [stories, setStories] = useState<StoryListItem[]>([]);
   const [filter, setFilter] = useState('');
   const [loading, setLoading] = useState(true);
-  const [isNewModalOpen, setIsNewModalOpen] = useState(false);
-  const [isCharterModalOpen, setIsCharterModalOpen] = useState(false);
+  const [isNewModalOpen, setIsNewModalOpen] = useState(false), [isCharterModalOpen, setIsCharterModalOpen] = useState(false), [isRecoveryOpen, setIsRecoveryOpen] = useState(false);
   const [initialMode, setInitialMode] = useState<ProjectMode>('storymap');
 
   const loadAll = async () => {
@@ -106,6 +106,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenStory, onPlayStory, 
               <Upload size={16} /> <span>Importer</span>
               <input type="file" accept=".json,.html,.htm,.zip,.csv,application/json,text/html,application/zip,text/csv" onChange={handleImport} style={{ display: 'none' }} />
             </label>
+            <button className="btn btn-ghost" onClick={() => setIsRecoveryOpen(true)} title="Réparer et récupérer une sauvegarde JSON/HTML lourde ou corrompue">
+              <Wrench size={16} /> <span>Récupérer</span>
+            </button>
             <button className="btn btn-ghost" onClick={() => setIsCharterModalOpen(true)} title="Importer ou prévisualiser une charte graphique JSON">
               <FileCode size={16} /> <span>Charte JSON</span>
             </button>
@@ -144,9 +147,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenStory, onPlayStory, 
                 <button className="btn btn-primary" onClick={() => setIsNewModalOpen(true)}>
                   <Plus size={16} /> Créer un premier récit
                 </button>
-                <button className="btn btn-ghost" onClick={handleLoadExample}>
-                  <BookOpen size={16} /> Découvrir l'exemple
-                </button>
+                <button className="btn btn-ghost" onClick={handleLoadExample}><BookOpen size={16} /> Découvrir l'exemple</button>
+                <button className="btn btn-ghost" onClick={() => setIsRecoveryOpen(true)}><Wrench size={16} /> Récupérer une sauvegarde</button>
               </div>
             </div>
             <div className="dash-empty-art">
@@ -179,15 +181,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenStory, onPlayStory, 
         onClose={() => setIsNewModalOpen(false)}
         onCreate={(opts) => onNewStory(opts)}
       />
-      <CharterImportModal
-        isOpen={isCharterModalOpen}
-        onClose={() => setIsCharterModalOpen(false)}
-        onApply={(doc) => onNewStory({
-          title: doc.project?.name || 'Projet Charte',
-          mode: 'rich-document',
-          graphicCharter: doc,
-        })}
-      />
+      <CharterImportModal isOpen={isCharterModalOpen} onClose={() => setIsCharterModalOpen(false)} onApply={(doc) => onNewStory({ title: doc.project?.name || 'Projet Charte', mode: 'rich-document', graphicCharter: doc })} />
+      <RecoveryModal isOpen={isRecoveryOpen} onClose={() => setIsRecoveryOpen(false)} onRecoveredImport={async (st, openNow) => { await db.saveStory(st); await loadAll(); if (openNow) onOpenStory(st.id); }} />
     </div>
   );
 };

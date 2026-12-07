@@ -78,7 +78,7 @@ export function selectCharterForContext(doc: GraphicCharterDoc, criteria?: Graph
   }
 
   const selected = doc.variants[target] || (target === 'colored' ? (doc.variants.light || doc.variants.dark) : target === 'dark' ? (doc.variants.dark || doc) : (doc.variants.light || doc)) || doc;
-  return { ...selected, context: target, variants: doc.variants };
+  return { ...selected, logo: selected.logo || doc.logo, context: target, variants: doc.variants };
 }
 
 /**
@@ -99,13 +99,18 @@ export function getCharterLogoForContext(doc: GraphicCharterDoc, context: Charte
 export function bundleCharterVariants(variants: GraphicCharterVariants, primaryContext: CharterContextType = 'light'): GraphicCharterDoc {
   const base = variants[primaryContext] || variants.light || variants.dark || variants.colored;
   if (!base) throw new Error('Aucune variante fournie pour le bundle');
+  const stripDup = (v?: GraphicCharterDoc, ctx?: CharterContextType) => {
+    if (!v) return undefined;
+    const { logo: _l, ...rest } = v;
+    return { ...rest, context: ctx } as GraphicCharterDoc;
+  };
   return {
     ...base,
     context: primaryContext,
     variants: {
-      light: variants.light ? { ...variants.light, context: 'light' } : undefined,
-      dark: variants.dark ? { ...variants.dark, context: 'dark' } : undefined,
-      colored: variants.colored ? { ...variants.colored, context: 'colored' } : undefined,
+      light: stripDup(variants.light, 'light'),
+      dark: stripDup(variants.dark, 'dark'),
+      colored: stripDup(variants.colored, 'colored'),
     },
   };
 }
