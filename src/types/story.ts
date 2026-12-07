@@ -4,7 +4,7 @@
 
 import type { Step } from './step';
 import type { ProjectBrand, ProjectMode, Page, ProjectMap } from './project';
-import type { PageFormat } from './grid';
+import type { PageFormat, PdfPageConfig } from './grid';
 import type { SharedThemeTokens, HeroConfig, RouteAnimationConfig } from './theme';
 import type { GraphicCharterDoc } from './graphicCharter';
 
@@ -62,6 +62,17 @@ export interface MapLayer {
   color?: string;
 }
 
+export type DocumentNavigationMode = 'scroll' | 'auto-scroll' | 'button-only' | 'hero-menu-slides';
+
+export interface DocumentNavigationConfig {
+  mode: DocumentNavigationMode;
+  snapToPage?: boolean;
+  autoScrollIntervalSec?: number;
+  menuStyle?: 'pills' | 'solid' | 'tabs';
+  menuAlign?: 'left' | 'center' | 'right';
+  stickyMenu?: boolean;
+}
+
 export interface StoryMap {
   id: string;
   version: string;
@@ -80,6 +91,8 @@ export interface StoryMap {
   routeAnimation?: RouteAnimationConfig;
   graphicCharter?: GraphicCharterDoc;
   format?: PageFormat;
+  pdfPageConfig?: PdfPageConfig;
+  documentNavigation?: DocumentNavigationConfig;
   pages?: Page[];
   maps?: ProjectMap[];
   appearance: StoryAppearance;

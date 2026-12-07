@@ -5,6 +5,7 @@
 import type { Step } from '../types/step';
 import type { StoryMap } from '../types/story';
 import { createNewStory } from './defaults';
+import { resolveStepBlocks } from './stepBlocks';
 
 export function parseCSVRows(csvText: string): string[][] {
   if (!csvText || typeof csvText !== 'string') return [];
@@ -90,7 +91,7 @@ export function parseCSVToSteps(csvContent: string): Step[] {
     const desc = descIdx >= 0 && r[descIdx] ? r[descIdx] : '';
     const mediaUrl = mediaIdx >= 0 && r[mediaIdx] ? r[mediaIdx] : '';
 
-    steps.push({
+    const baseStep: Step = {
       id: `step-csv-${Date.now()}-${steps.length + 1}`,
       title,
       description: desc.startsWith('<') ? desc : `<p>${desc}</p>`,
@@ -102,7 +103,9 @@ export function parseCSVToSteps(csvContent: string): Step[] {
       },
       markers: [{ coordinates: [Number(lng.toFixed(6)), Number(lat.toFixed(6))] }],
       media: mediaUrl ? { type: 'image', url: mediaUrl } : undefined,
-    });
+    };
+    baseStep.blocks = resolveStepBlocks(baseStep);
+    steps.push(baseStep);
   }
 
   return steps;

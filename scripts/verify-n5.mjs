@@ -92,21 +92,24 @@ const makeEl = (id = '', tag = 'DIV') => ({
   textContent: '',
   innerHTML: '',
   disabled: false,
+  scrolled: false,
+  activeClass: false,
   style: { display: 'block', transform: '', boxShadow: '', zIndex: '1' },
   attrs: new Map(),
-  classList: { toggle() {} },
+  classList: { toggle(cls, force) { if (cls === 'active') this._owner.activeClass = Boolean(force); } },
   setAttribute(k, v) { this.attrs.set(k, String(v)); },
   getAttribute(k) { return this.attrs.get(k) ?? null; },
   removeAttribute(k) { this.attrs.delete(k); },
   appendChild(c) { return c; },
   querySelector() { return null; },
   querySelectorAll() { return []; },
-  scrollIntoView() {},
+  scrollIntoView() { this.scrolled = true; },
 });
-
-['main-stage', 'prof-slide', 'prof-vertical', 'prof-horizontal', 'slide-footer', 'toc-drawer', 'toc-btn', 'prev-btn', 'next-btn', 'page-num', 'dots-container', 'fs-btn', 'page-0', 'page-1', 'toc-0', 'toc-1'].forEach((id) => {
-  elementsById.set(id, makeEl(id));
-});
+const page0 = makeEl('page-0'), page1 = makeEl('page-1');
+page0.classList._owner = page0; page1.classList._owner = page1;
+elementsById.set('main-stage', makeEl('main-stage'));
+elementsById.set('page-0', page0);
+elementsById.set('page-1', page1);
 const storyDataEl = makeEl('storymap-data', 'SCRIPT');
 storyDataEl.textContent = JSON.stringify(m2);
 elementsById.set('storymap-data', storyDataEl);
@@ -114,30 +117,31 @@ elementsById.set('storymap-data', storyDataEl);
 const sandbox = {
   window: {
     matchMedia: () => ({ matches: false }),
-    addEventListener() {},
+    addEventListener() { },
   },
   document: {
     fullscreenElement: null,
-    documentElement: { requestFullscreen: async () => {} },
+    documentElement: { requestFullscreen: async () => { } },
     getElementById: (id) => elementsById.get(id) || makeEl(id),
-    querySelectorAll: () => [],
+    querySelectorAll: (sel) => (sel === '.doc-page' ? [page0, page1] : []),
     createElement: (tag) => makeEl('', tag.toUpperCase()),
-    addEventListener() {},
-    exitFullscreen: async () => {},
+    addEventListener() { },
+    exitFullscreen: async () => { },
   },
   setTimeout: () => 1,
-  clearTimeout: () => {},
+  clearTimeout: () => { },
   setInterval: () => 1,
-  clearInterval: () => {},
+  clearInterval: () => { },
 };
 vm.createContext(sandbox);
 vm.runInContext(scriptMatch[1], sandbox);
 
-assert.equal(elementsById.get('page-num').textContent, '1 / 2', 'Runtime initialisé et pagination affichée');
-sandbox.setPage(1);
-assert.equal(elementsById.get('page-num').textContent, '2 / 2', 'Navigation page suivante fonctionnelle dans le runtime');
-sandbox.setProfile('vertical');
-assert.equal(elementsById.get('main-stage').className, 'profile-vertical', 'Changement de profil runtime fonctionnel');
+assert.equal(page0.activeClass, true, 'Page 1 active au chargement du runtime');
+sandbox.goToPage(1);
+assert.equal(page1.activeClass, true, 'Navigation goToPage(1) active la page cible');
+assert.equal(page1.scrolled, true, 'Défilement scrollIntoView déclenché vers la page cible');
+sandbox.goToPage('prev');
+assert.equal(page0.activeClass, true, 'Navigation relative prev fonctionnelle dans le runtime');
 console.log('   -> Exécution VM du script runtime publié : OK.');
 
 // 3. Roundtrip Archive ZIP complète avec ressources (N5.04)

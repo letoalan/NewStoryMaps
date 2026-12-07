@@ -2,12 +2,15 @@
  * StoryMap — Script client autonome embarqué pour documents interactifs (P4 / N3 / N4)
  */
 
+import type { DocumentNavigationConfig } from '../types/story';
 import { VEHICLE_SVG_PATHS } from './vehicleCatalog';
 
-export function getDocumentRuntimeScript(total: number, safeAccent: string): string {
-  return `const storyData = JSON.parse(document.getElementById('storymap-data').textContent);
-const total = ${total}, reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-let curPage = 0, curProfile = 'slide';
+export function getDocumentRuntimeScript(total: number, safeAccent: string, navCfg?: DocumentNavigationConfig): string {
+    const navMode = navCfg?.mode || 'scroll';
+    const autoSec = Math.max(2, Number(navCfg?.autoScrollIntervalSec || 8));
+    return `const storyData = JSON.parse(document.getElementById('storymap-data').textContent);
+const total = ${total}, navMode = '${navMode}', autoSec = ${autoSec}, reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let curPage = 0, autoTimer = null, userInteracted = false;
 const mapInstances = {}, vehicleTimers = {}, VEH_PATHS = ${JSON.stringify(VEHICLE_SVG_PATHS)};
 const RAST_SAT = { version: 8, sources: { satellite: { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19 } }, layers: [{ id: 'satellite', type: 'raster', source: 'satellite' }] };
 const RAST_HYB = { version: 8, sources: { satellite: RAST_SAT.sources.satellite, labels: { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19 } }, layers: [{ id: 'satellite', type: 'raster', source: 'satellite' }, { id: 'labels', type: 'raster', source: 'labels' }] };
@@ -77,7 +80,8 @@ function initDocMaps() {
             (scene.layers || []).forEach(l => {
                 if (!l.visible) return;
                 (l.features || []).forEach(f => {
-                    const col = (targetFeatId && f.id === targetFeatId) ? '#e11d48' : (f.color || l.color || '${safeAccent}');
+                    const rawCol = (f.color && (f.color !== '#0b7fb0' || '${safeAccent}' === '#0b7fb0')) ? f.color : (l.color && (l.color !== '#0b7fb0' || '${safeAccent}' === '#0b7fb0')) ? l.color : '${safeAccent}';
+                    const col = (targetFeatId && f.id === targetFeatId) ? '#e11d48' : rawCol;
                     const fCoords = f.geometryType === 'LineString' ? expandLineCoords(f.coordinates) : f.coordinates;
                     feats.push({ type: 'Feature', id: f.id, geometry: { type: f.geometryType, coordinates: fCoords }, properties: { id: f.id, color: col } });
                     const pt = featCenter(f);
@@ -135,32 +139,33 @@ function stepGallery(id, delta) {
     box.setAttribute('data-cur', String(cur)); document.querySelectorAll('.gallery-slide[data-gallery="' + id + '"]').forEach((img, idx) => { img.style.display = idx === cur ? 'block' : 'none'; });
     const lbl = document.getElementById('gal-lbl-' + id); if (lbl) lbl.textContent = (cur + 1) + '/' + count;
 }
-function setProfile(p) { curProfile = p; document.getElementById('main-stage').className = 'profile-' + p; ['slide', 'vertical', 'horizontal'].forEach(k => document.getElementById('prof-' + k).classList.toggle('active', k === p)); document.getElementById('slide-footer').style.display = p === 'slide' ? 'flex' : 'none'; updateUI(); }
-function toggleToc(force) { const dr = document.getElementById('toc-drawer'), open = typeof force === 'boolean' ? force : dr.style.display !== 'block'; dr.style.display = open ? 'block' : 'none'; document.getElementById('toc-btn').setAttribute('aria-expanded', String(open)); }
-function updateUI() {
-    for (let i = 0; i < total; i++) {
-        const el = document.getElementById('page-' + i), toc = document.getElementById('toc-' + i);
-        if (el) el.style.display = (curProfile !== 'slide' || i === curPage) ? 'inline-block' : 'none';
-        if (toc) { if (i === curPage) toc.setAttribute('aria-current', 'page'); else toc.removeAttribute('aria-current'); }
-    }
-    document.getElementById('prev-btn').disabled = curPage <= 0; document.getElementById('next-btn').disabled = curPage >= total - 1;
-    document.getElementById('page-num').textContent = (curPage + 1) + ' / ' + total;
-    const dc = document.getElementById('dots-container'); dc.innerHTML = '';
-    for (let i = 0; i < total; i++) {
-        const d = document.createElement('button'); d.type = 'button'; d.className = 'dot'; d.setAttribute('aria-label', 'Aller à la page ' + (i + 1));
-        d.setAttribute('data-action', 'goto-page'); d.setAttribute('data-page-idx', String(i));
-        if (i === curPage) d.setAttribute('aria-current', 'page'); dc.appendChild(d);
-    }
-    setTimeout(() => {
-        initDocMaps();
-        const sc = curProfile === 'slide' ? document.getElementById('page-' + curPage) : document;
-        if (sc && sc.querySelectorAll) sc.querySelectorAll('video[autoplay]').forEach((v) => { if (v.paused) { v.defaultMuted = true; v.muted = true; v.playsInline = true; v.play().catch(()=>{}); } });
-        if (curProfile === 'slide') document.querySelectorAll('.document-page').forEach((p, idx) => { if (idx !== curPage && p.querySelectorAll) p.querySelectorAll('video').forEach((v) => v.pause()); });
-    }, 30);
+function isSlideNav() { return navMode === 'button-only' || navMode === 'hero-menu-slides'; }
+function syncVisibleMedia() {
+    initDocMaps(); document.querySelectorAll('.hero-nav-btn').forEach((b) => b.setAttribute('aria-current', Number(b.getAttribute('data-page-idx')) === curPage ? 'page' : 'false'));
+    document.querySelectorAll('.doc-page').forEach((p, idx) => {
+        p.classList.toggle('active', idx === curPage);
+        if (p.querySelectorAll) p.querySelectorAll('video').forEach((v) => { if (!isSlideNav() || idx === curPage) { if (v.hasAttribute('autoplay') && v.paused) { v.defaultMuted = true; v.muted = true; v.playsInline = true; v.play().catch(()=>{}); } } else v.pause(); });
+    });
 }
-function setPage(n) { if (n >= 0 && n < total) { curPage = n; updateUI(); if (curProfile !== 'slide') { const el = document.getElementById('page-' + n); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' }); } } }
-function toggleFs() { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); else document.exitFullscreen().catch(() => {}); }
-document.addEventListener('fullscreenchange', () => { document.getElementById('fs-btn').textContent = document.fullscreenElement ? 'Quitter plein écran' : 'Plein écran'; });
+function goToPage(target) {
+    let n = target === 'next' ? curPage + 1 : target === 'prev' ? curPage - 1 : Number(target);
+    n = Math.max(0, Math.min(total - 1, Number.isFinite(n) ? n : 0)); curPage = n; syncVisibleMedia();
+    if (!isSlideNav()) { const el = document.getElementById('page-' + n); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' }); }
+    else setTimeout(() => { initDocMaps(); Object.keys(mapInstances).forEach((k) => { if (mapInstances[k] && mapInstances[k].resize) mapInstances[k].resize(); }); }, 30);
+}
+function initPageObserver() {
+    if (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:') document.querySelectorAll('iframe.hero-iframe[data-watch-url]').forEach((f) => { const p = f.parentElement, u = f.getAttribute('data-watch-url'); if (p && u && !p.querySelector('.hero-yt-local-link')) { const a = document.createElement('a'); a.className = 'hero-yt-local-link no-print'; a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = '▶ Fichier local : YouTube exige http(s) — ouvrir la vidéo'; a.title = 'YouTube bloque les lecteurs intégrés ouverts depuis le disque (file://). Publiez la page sur un site web ou utilisez « Aperçu final ».'; a.style.cssText = 'position:absolute;bottom:10px;left:12px;z-index:5;background:rgba(15,23,42,0.82);color:#fff;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:600;text-decoration:none;border:1px solid rgba(255,255,255,0.28);'; p.appendChild(a); } });
+    if (typeof IntersectionObserver !== 'undefined' && !isSlideNav()) {
+        const io = new IntersectionObserver((entries) => entries.forEach((en) => { if (en.isIntersecting) { const idx = Number(en.target.getAttribute('data-page-index')); if (Number.isFinite(idx) && idx !== curPage) { curPage = idx; syncVisibleMedia(); } } }), { threshold: 0.35 });
+        document.querySelectorAll('.doc-page').forEach((el) => io.observe(el));
+    }
+    if (navMode === 'auto-scroll' && total > 1 && !reducedMotion) {
+        const stopAuto = () => { userInteracted = true; if (autoTimer) { clearInterval(autoTimer); autoTimer = null; } };
+        ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, stopAuto, { once: true, passive: true }));
+        autoTimer = setInterval(() => { if (!document.hidden && !userInteracted) goToPage((curPage + 1) % total); }, autoSec * 1000);
+    }
+    syncVisibleMedia();
+}
 document.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-action]'); if (!btn) return;
     const act = btn.getAttribute('data-action');
@@ -168,9 +173,7 @@ document.addEventListener('click', (e) => {
     else if (act === 'prefill-form') { const fm = document.querySelector('.doc-client-form'); if (fm) { if (fm.scrollIntoView) fm.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' }); const inp = fm.querySelector('input[name="objet"], input[name="secteur"], input[type="text"]:not([name="_gotcha"])'); if (inp) { inp.value = btn.getAttribute('data-prefill-value') || ''; if (inp.focus) inp.focus(); } } }
     else if (act === 'toggle-hero-video') { const v = document.getElementById(btn.getAttribute('data-video-id')); if (v) { if (v.paused) { v.play().catch(()=>{}); btn.textContent = 'Pause vidéo'; } else { v.pause(); btn.textContent = 'Lire vidéo'; } } }
     else if (act === 'gallery-prev' || act === 'gallery-next') stepGallery(btn.getAttribute('data-gallery-id'), act === 'gallery-prev' ? -1 : 1);
-    else if (act === 'goto-page') { setPage(Number(btn.getAttribute('data-page-idx'))); toggleToc(false); }
-    else if (act === 'toggle-toc') toggleToc(); else if (act === 'set-profile') setProfile(btn.getAttribute('data-profile'));
-    else if (act === 'toggle-fs') toggleFs(); else if (act === 'prev-page') setPage(curPage - 1); else if (act === 'next-page') setPage(curPage + 1);
+    else if (act === 'goto-page') { userInteracted = true; goToPage(btn.getAttribute('data-page-idx')); }
 });
 document.addEventListener('submit', (e) => {
     const fm = e.target && e.target.closest ? e.target.closest('.doc-client-form') : null; if (!fm) return;
@@ -184,9 +187,8 @@ document.addEventListener('submit', (e) => {
     fetch(ep, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(payload) }).then(r => { if (!r.ok) throw new Error(); if (st) st.textContent = okMsg; if (fm.reset) fm.reset(); }).catch(() => { if (st) st.textContent = 'Erreur de connexion à l’adresse web.'; });
 });
 window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { toggleToc(false); return; }
     const t = e.target; if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName) || (t.closest && (t.closest('.maplibregl-map') || t.closest('[data-carousel-control="true"]'))))) return;
-    if (e.key === 'ArrowRight' || e.key === 'PageDown') setPage(curPage + 1); else if (e.key === 'ArrowLeft' || e.key === 'PageUp') setPage(curPage - 1);
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') goToPage(curPage + 1); else if (e.key === 'ArrowLeft' || e.key === 'PageUp') goToPage(curPage - 1);
 });
-window.addEventListener('DOMContentLoaded', updateUI); updateUI();`;
+window.addEventListener('DOMContentLoaded', initPageObserver); initPageObserver();`;
 }

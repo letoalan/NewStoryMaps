@@ -23,6 +23,7 @@ interface BlockRendererProps {
   storyTitle?: string;
   mode?: ProjectMode;
   onTriggerAction?: (mapId: string, featureId?: string, action?: string) => void;
+  heroBottomNode?: React.ReactNode;
 }
 
 export const BlockRenderer: React.FC<BlockRendererProps> = ({
@@ -36,14 +37,15 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({
   storyTitle,
   mode = 'rich-document',
   onTriggerAction,
+  heroBottomNode,
 }) => {
-  if (mode === 'brochure' && (block.type === 'button' || block.type === 'form')) {
+  if (mode === 'brochure' && (block.type === 'button' || block.type === 'hero-nav' || block.type === 'form')) {
     return null;
   }
   if (['title', 'text', 'callout', 'source', 'legend'].includes(block.type)) {
-    return <TextBlock block={block} onChange={onChange} isEditable={isEditable} visualStyle={visualStyle} hero={hero} onUpdateHero={onUpdateHero} subtitle={subtitle} />;
+    return <TextBlock block={block} onChange={onChange} isEditable={isEditable} visualStyle={visualStyle} hero={hero} onUpdateHero={onUpdateHero} subtitle={subtitle} heroBottomNode={heroBottomNode} />;
   }
-  if (block.type === 'button') {
+  if (block.type === 'button' || block.type === 'hero-nav') {
     return <ButtonBlock block={block} onChange={onChange} isEditable={isEditable} visualStyle={visualStyle} onTriggerAction={onTriggerAction} />;
   }
   if (block.type === 'form') {

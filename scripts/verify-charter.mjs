@@ -3,25 +3,14 @@
  */
 
 import assert from 'node:assert';
-import {
-  ESCALE_NATURE_CHARTER,
-  parseGraphicCharterJson,
-  convertCharterToTheme,
-  applyCharterToStory,
-  exportGraphicCharterJson,
-  createStoryFromCharter,
-} from '../src/core/graphicCharter.ts';
-import {
-  detectCharterContext,
-  selectCharterForContext,
-  getCharterLogoForContext,
-  bundleCharterVariants,
-  ESCALE_NATURE_LIGHT,
-  ATLAS_NOCTURNE_DARK,
-  HORIZON_COLORED,
-} from '../src/core/charterContext.ts';
+import { ESCALE_NATURE_CHARTER, parseGraphicCharterJson, convertCharterToTheme, applyCharterToStory, exportGraphicCharterJson, createStoryFromCharter } from '../src/core/graphicCharter.ts';
+import { detectCharterContext, selectCharterForContext, getCharterLogoForContext, bundleCharterVariants, ESCALE_NATURE_LIGHT, ATLAS_NOCTURNE_DARK, HORIZON_COLORED } from '../src/core/charterContext.ts';
+import { deriveCharterVariantsAlgorithmically } from '../src/core/charterAlgorithm.ts';
 import { parseStoryJSON } from '../src/core/io.ts';
-import { FONT_CATALOG } from '../src/core/themeResolver.ts';
+import { generateDocumentHTML } from '../src/core/publishDocument.ts';
+import { convertBlockTypePreservingContent } from '../src/core/blockCatalog.ts';
+import { createDefaultProjectMap } from '../src/core/mapScene.ts';
+import { FONT_CATALOG, measureColorContrast } from '../src/core/themeResolver.ts';
 
 console.log('\n=== VÉRIFICATION DU MODULE CHARTE GRAPHIQUE JSON ===\n');
 
@@ -95,35 +84,25 @@ assert.strictEqual(updatedStory.appearance.accentColor, '#F8485E');
 assert.strictEqual(updatedStory.hero.veilColor, '#F8485E');
 assert.strictEqual(updatedStory.graphicCharter.kind, 'graphic-charter');
 console.log('   -> Application de la charte au récit validée.');
-
-// 5. Test d'exportation en JSON
-console.log('5. Test de exportGraphicCharterJson...');
+// 5 & 6. Exportation JSON et catalogue polices
+console.log('5-6. Test exportGraphicCharterJson et FONT_CATALOG...');
 const exported = exportGraphicCharterJson(updatedStory);
 assert.strictEqual(exported.schemaVersion, '1.0.0');
 assert.strictEqual(exported.colors.primary, '#F8485E');
 assert.strictEqual(exported.typography.heading.family, 'Nunito');
-console.log('   -> Exportation de la charte validée.');
-
-// 6. Test du catalogue de polices
-console.log('6. Test du catalogue des polices...');
 assert.ok(FONT_CATALOG.some((f) => f.family === 'Nunito'), 'Nunito doit être présent dans FONT_CATALOG.');
-console.log('   -> Catalogue des polices enrichi avec succès.');
+console.log('   -> Exportation et catalogue des polices validés.');
 
-// 7. Test d'importation directe depuis la landing page (parseStoryJSON) et propagation multi-modes
-console.log('7. Test d\'importation directe landing page & propagation multi-modes...');
+// 7. Importation directe landing page & propagation multi-modes
+console.log('7. Test import landing page & propagation multi-modes...');
 const fromLanding = parseStoryJSON(JSON.stringify(ESCALE_NATURE_CHARTER));
 assert.strictEqual(fromLanding.title, 'Escale & Nature');
 assert.strictEqual(fromLanding.brand.primaryColor, '#F8485E');
 assert.strictEqual(fromLanding.themeTokens.primaryColor, '#F8485E');
 assert.strictEqual(fromLanding.appearance.accentColor, '#F8485E');
 assert.strictEqual(fromLanding.appearance.headingFont, 'Nunito');
-// Propagation Mode 1 (StoryMap : chapitres)
-assert.ok(fromLanding.steps.length >= 2, 'Doit propager les chapitres pour le Mode 1 (StoryMap)');
-assert.strictEqual(fromLanding.steps[0].title, 'Escale & Nature');
-// Propagation Mode 2 et Mode 3 (Document et Brochure : pages et blocs)
-assert.ok(fromLanding.pages.length >= 1, 'Doit propager les pages pour les Modes 2 et 3');
-assert.ok(fromLanding.pages[0].blocks.some((b) => b.type === 'title'), 'Doit contenir le bloc titre');
-assert.ok(fromLanding.pages[0].blocks.some((b) => b.type === 'callout'), 'Doit contenir le bloc exemple/valeurs');
+assert.ok(fromLanding.steps.length >= 2 && fromLanding.steps[0].title === 'Escale & Nature');
+assert.ok(fromLanding.pages.length >= 1 && fromLanding.pages[0].blocks.some((b) => b.type === 'title') && fromLanding.pages[0].blocks.some((b) => b.type === 'callout'));
 console.log('   -> Propagation vérifiée dans tous les modes (1, 2 et 3) avec succès.');
 
 // 8. Test de la charte sombre "Atlas Nocturne"
@@ -187,5 +166,28 @@ const carnetsStory = createStoryFromCharter(carnetsParsed.doc);
 assert.strictEqual(carnetsStory.hero.logoUrl, 'data:image/jpeg;base64,CARNETS_PRIMARY');
 console.log('   -> Détection contextuelle et propagation du Logo dans le Hero validées.');
 
+// 10. Test du moteur algorithmique d'adaptation (Claire -> Sombre & Colorée depuis charte source)
+console.log('10. Test du moteur algorithmique (dérivation Claire/Sombre/Colorée avec WCAG)...');
+const afeSource = {
+  schemaVersion: '1.0.0', kind: 'graphic-charter',
+  project: { name: 'AFE Glane', values: 'Biodiversité · Automne', description: 'Rivière vivante' },
+  logo: { variants: { primary: 'logo-p.png', light: 'logo-w.png', dark: 'logo-d.png' } },
+  colors: { primary: '#327845', secondary: '#8C5C32', text: '#253D2C', background: '#FFFFFF', surface: '#F3F4F4' },
+  typography: { heading: { family: 'Georgia', sizePx: 32 }, body: { family: 'Roboto', sizePx: 16 } },
+};
+const algo = deriveCharterVariantsAlgorithmically(afeSource);
+assert.ok(detectCharterContext(algo.light) === 'light' && detectCharterContext(algo.dark) === 'dark' && detectCharterContext(algo.colored) === 'colored');
+assert.ok(algo.dark.project?.name === 'AFE Glane' && algo.colored.project?.name === 'AFE Glane', 'Sombre & Colorée héritent du projet source');
+assert.ok(measureColorContrast(algo.dark.colors.text, algo.dark.colors.background) >= 7 && measureColorContrast(algo.dark.colors.primary, algo.dark.colors.background) >= 4.5);
+assert.ok(measureColorContrast(algo.colored.colors.text, algo.colored.colors.background) >= 4.5);
+assert.ok(getCharterLogoForContext(algo.dark, 'dark') === 'logo-w.png' && getCharterLogoForContext(algo.colored, 'colored') === 'logo-d.png');
+const darkAfeStory = createStoryFromCharter(algo.dark);
+darkAfeStory.pages[0].blocks.push({ id: 'b-tbl', type: 'table', x: 0, y: 2, w: 3, h: 2, data: { headers: ['Indicateur', 'Valeur'], rows: [['Donnée 1', '100']] } });
+const darkHtml = generateDocumentHTML(darkAfeStory);
+assert.ok(darkHtml.includes('class="hero-content"') && !darkHtml.includes('hero-logo-plate') && darkHtml.includes('class="hero-logo-bounds"'), 'Hero transparent + logo positionné borné');
+assert.ok(!darkHtml.includes('#f0f9ff') && !darkHtml.includes('background:#f8fafc') && darkHtml.includes('rgba(17,24,39,0.88)') && darkHtml.includes('rgba(255,255,255,0.05)'), 'Rendu sombre callout/tableau/carte cohérent');
+const convTbl = convertBlockTypePreservingContent({ id: 'x', type: 'text', x: 0, y: 0, w: 2, h: 2, data: { text: 'Test' } }, 'table');
+assert.ok(Array.isArray(convTbl.data.headers) && convTbl.data.headers[0] === 'Indicateur');
+assert.strictEqual(createDefaultProjectMap('m-afe', 'AFE', algo.dark.colors.primary).layers[0].features[0].color, algo.dark.colors.primary);
 console.log('\n✅ TOUTES LES VÉRIFICATIONS DE LA CHARTE GRAPHIQUE ONT RÉUSSI AVEC SUCCÈS !\n');
 

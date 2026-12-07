@@ -37,8 +37,9 @@ export const MapBlockPreview: React.FC<MapBlockPreviewProps> = ({ block, onChang
   const caption = (block.data.caption as string) || '';
   const binding = block.binding;
 
-  const maps: ProjectMap[] = story?.maps && story.maps.length > 0 ? story.maps : [createDefaultProjectMap()];
-  const requestedMapId = (binding?.mapId || block.data.mapId) as string | undefined;
+  const charterPrim = visualStyle?.primaryColor || '#0b7fb0';
+  const maps: ProjectMap[] = story?.maps && story.maps.length > 0 ? story.maps : [createDefaultProjectMap(undefined, undefined, charterPrim)];
+  const requestedMapId = (block.data.mapId || binding?.mapId) as string | undefined;
   const isMapMissing = !!requestedMapId && !maps.some((m) => m.id === requestedMapId);
   const targetMap: ProjectMap = (!isMapMissing && requestedMapId ? maps.find((m) => m.id === requestedMapId) : maps[0]) || maps[0];
   const isDark = isDarkColor(visualStyle?.surfaceBackground || visualStyle?.pageBackground);
@@ -82,7 +83,7 @@ export const MapBlockPreview: React.FC<MapBlockPreviewProps> = ({ block, onChang
     map.setStyle(resolveMapStyle(targetMap.mapStyle));
     const handleStyleLoad = () => {
       markersRef.current.forEach((m) => m.remove());
-      markersRef.current = renderSceneLayersOnMap(map, targetMap, binding?.targetFeatureId, undefined, story?.appearance?.routeStyle);
+      markersRef.current = renderSceneLayersOnMap(map, targetMap, binding?.targetFeatureId, undefined, story?.appearance?.routeStyle, charterPrim);
     };
     if (map.isStyleLoaded()) handleStyleLoad();
     else map.once('style.load', handleStyleLoad);
@@ -108,7 +109,7 @@ export const MapBlockPreview: React.FC<MapBlockPreviewProps> = ({ block, onChang
     if (!map) return;
     const rStyle = story?.appearance?.routeStyle;
     markersRef.current.forEach((m) => m.remove());
-    markersRef.current = renderSceneLayersOnMap(map, targetMap, binding?.targetFeatureId, undefined, rStyle);
+    markersRef.current = renderSceneLayersOnMap(map, targetMap, binding?.targetFeatureId, undefined, rStyle, charterPrim);
 
     vehicleCtrlRef.current?.destroy();
     vehicleMarkerRef.current?.remove();
@@ -144,7 +145,7 @@ export const MapBlockPreview: React.FC<MapBlockPreviewProps> = ({ block, onChang
         map.flyTo({ center, zoom: 14, pitch: targetMap.view?.pitch || 0, bearing: targetMap.view?.bearing || 0, essential: true });
       }
     }
-  }, [targetMap, binding?.targetFeatureId, binding?.action, isEditable, story?.routeAnimation, story?.appearance?.routeStyle]);
+  }, [targetMap, binding?.targetFeatureId, binding?.action, isEditable, story?.routeAnimation, story?.appearance?.routeStyle, charterPrim]);
 
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column', position: 'relative', overflow: 'hidden', borderRadius: visualStyle?.radiusCss ?? 'var(--r)' }}>
@@ -157,7 +158,7 @@ export const MapBlockPreview: React.FC<MapBlockPreviewProps> = ({ block, onChang
           <div ref={mapContainerRef} style={{ width: '100%', height: '100%', position: 'absolute', inset: 0 }} />
         )}
         {binding && (
-          <div style={{ position: 'absolute', top: '8px', left: '8px', display: 'flex', alignItems: 'center', gap: '4px', background: 'rgba(11, 127, 176, 0.92)', color: '#fff', padding: '3px 8px', borderRadius: '999px', fontSize: '10px', fontWeight: 600, zIndex: 10 }}>
+          <div style={{ position: 'absolute', top: '8px', left: '8px', display: 'flex', alignItems: 'center', gap: '4px', background: charterPrim, color: '#fff', padding: '3px 8px', borderRadius: '999px', fontSize: '10px', fontWeight: 600, zIndex: 10 }}>
             <Link2 size={11} /> <span>{binding.numberIndex ? `#${binding.numberIndex} ` : ''}{binding.action || 'focus'}</span>
           </div>
         )}
@@ -167,10 +168,19 @@ export const MapBlockPreview: React.FC<MapBlockPreviewProps> = ({ block, onChang
       </div>
 
       {isEditable && (
-        <div style={{ padding: '4px 6px', background: isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(15, 23, 42, 0.08)', borderTop: `1px solid ${visualStyle?.borderColor || 'rgba(148, 163, 184, 0.25)'}`, display: 'flex', gap: '6px' }}>
+        <div style={{ padding: '4px 6px', background: isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(15, 23, 42, 0.08)', borderTop: `1px solid ${visualStyle?.borderColor || 'rgba(148, 163, 184, 0.25)'}`, display: 'flex', gap: '6px', alignItems: 'center' }} onClick={(e) => e.stopPropagation()}>
+          {maps.length > 1 && (
+            <select
+              aria-label="Choisir la carte affichée" value={targetMap.id} onChange={(e) => onChange({ mapId: e.target.value })}
+              style={{ maxWidth: '34%', fontSize: '11px', height: '22px', background: isDark ? 'rgba(15,23,42,0.85)' : 'rgba(255,255,255,0.85)', color: visualStyle?.textColor || 'inherit', border: `1px solid ${visualStyle?.borderColor || 'rgba(148,163,184,0.45)'}`, borderRadius: '4px', padding: '0 4px', outline: 'none', fontWeight: 600 }}
+              title="Scène cartographique affichée dans ce bloc"
+            >
+              {maps.map((m, idx) => <option key={m.id} value={m.id}>{m.name || `Carte ${idx + 1}`}</option>)}
+            </select>
+          )}
           <input
             type="text" value={mapTitle} placeholder="Titre de la carte…" onChange={(e) => onChange({ title: e.target.value })}
-            style={{ width: '45%', fontSize: '11px', height: '22px', background: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.2)', color: visualStyle?.textColor || 'inherit', border: `1px solid ${visualStyle?.borderColor || 'rgba(148,163,184,0.35)'}`, borderRadius: '4px', padding: '0 6px', outline: 'none' }}
+            style={{ width: maps.length > 1 ? '32%' : '45%', fontSize: '11px', height: '22px', background: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.2)', color: visualStyle?.textColor || 'inherit', border: `1px solid ${visualStyle?.borderColor || 'rgba(148,163,184,0.35)'}`, borderRadius: '4px', padding: '0 6px', outline: 'none' }}
           />
           <input
             type="text" value={caption} placeholder="Légende / crédit cartographique…" onChange={(e) => onChange({ caption: e.target.value })}

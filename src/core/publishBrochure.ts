@@ -3,7 +3,7 @@
  */
 
 import type { StoryMap } from '../types/story';
-import { getGridDimensions } from './grid';
+import { resolveBrochureDimensions } from './pdfPageFormats';
 import { escapeAttr } from './sanitize';
 import { renderPublishedBlockHTML, sanitizePublishedStory } from './publishDocumentBlocks';
 import { convertRichDocumentToBrochure } from './brochure';
@@ -11,6 +11,7 @@ import { getBrochurePrintStyles } from './publishStyles';
 import { getBrochureRuntimeScript } from './publishBrochureRuntime';
 import { extractProjectThemeTokens, resolveVisualStyle } from './themeResolver';
 import { renderPublishedHeroHTML } from './heroRenderer';
+import { optimizeStandaloneHTML } from './htmlOptimizer';
 
 export function generateBrochurePrintHTML(story: StoryMap): string {
   const tokens = extractProjectThemeTokens(story);
@@ -20,9 +21,9 @@ export function generateBrochurePrintHTML(story: StoryMap): string {
   const cleanStory = sanitizePublishedStory(story, safeAccent);
   const { brochure } = convertRichDocumentToBrochure(cleanStory);
   const targetFormat: 'a4-portrait' | 'a4-landscape' =
-    cleanStory.format === 'a4-landscape' ? 'a4-landscape' : 'a4-portrait';
-  const dims = getGridDimensions(targetFormat);
-  const pageOrientation = targetFormat === 'a4-landscape' ? 'landscape' : 'portrait';
+    cleanStory.pdfPageConfig?.orientation === 'landscape' || cleanStory.format === 'a4-landscape' ? 'a4-landscape' : 'a4-portrait';
+  const dims = resolveBrochureDimensions(cleanStory.pdfPageConfig, targetFormat);
+  const pageOrientation = dims.orientation;
   const safeTitle = escapeAttr(cleanStory.title || 'Brochure StoryMap');
   const safeAuthor = escapeAttr(cleanStory.author || '');
 
@@ -55,7 +56,7 @@ export function generateBrochurePrintHTML(story: StoryMap): string {
           ${blocksHtml}
         </div>
         <footer class="sheet-footer">
-          <span>${safeTitle} · Brochure cartographique A4</span>
+          <span>${safeTitle} · Brochure PDF (${escapeAttr(dims.label)})</span>
           <strong>Page ${pIdx + 1} / ${pages.length}</strong>
         </footer>
       </article>`;
@@ -65,12 +66,12 @@ export function generateBrochurePrintHTML(story: StoryMap): string {
   const styles = getBrochurePrintStyles(safeAccent, pageOrientation, dims);
   const runtimeScript = getBrochureRuntimeScript(safeAccent);
 
-  return `<!DOCTYPE html>
+  const rawHtml = `<!DOCTYPE html>
 <html lang="fr">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${safeTitle} — Brochure A4</title>
+    <title>${safeTitle} — Brochure</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
     <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
     <style>${styles}</style>
@@ -79,14 +80,15 @@ export function generateBrochurePrintHTML(story: StoryMap): string {
     <div class="print-toolbar no-print">
         <div style="display:flex;align-items:center;gap:12px;">
             <strong>${safeTitle}</strong>
-            <span style="font-size:12px;color:#94a3b8;">Format A4 ${pageOrientation === 'landscape' ? 'Paysage (297×210 mm)' : 'Portrait (210×297 mm)'} · ${pages.length} page(s)</span>
+            <span style="font-size:12px;color:#94a3b8;">${escapeAttr(dims.label)} · ${pages.length} page(s)</span>
             <span id="print-status" style="font-size:11px;padding:2px 8px;border-radius:999px;background:#1e293b;color:#38bdf8;">Préparation des cartes…</span>
         </div>
-        <button type="button" class="btn-print" id="btn-print" disabled data-action="print">Imprimer / Enregistrer en PDF A4</button>
+        <button type="button" class="btn-print" id="btn-print" disabled data-action="print">Imprimer / Enregistrer en PDF</button>
     </div>
     <main class="sheets-container">${sheetsHtml}</main>
     <script id="storymap-data" type="application/json">${storyJson}</script>
     <script>${runtimeScript}</script>
 </body>
 </html>`;
+  return optimizeStandaloneHTML(rawHtml).html;
 }

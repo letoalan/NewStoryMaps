@@ -9,14 +9,14 @@ export interface PreflightIssue {
   pageIndex: number;
   blockId?: string;
   code:
-    | 'NON_A4_FORMAT'
-    | 'DYNAMIC_GALLERY'
-    | 'TEXT_OVERFLOW'
-    | 'MISSING_MEDIA_URL'
-    | 'MISSING_VIDEO_POSTER'
-    | 'MISSING_MAP_SCENE'
-    | 'MISSING_MAP_ATTRIBUTION'
-    | 'UNNUMBERED_BINDING';
+  | 'NON_A4_FORMAT'
+  | 'DYNAMIC_GALLERY'
+  | 'TEXT_OVERFLOW'
+  | 'MISSING_MEDIA_URL'
+  | 'MISSING_VIDEO_POSTER'
+  | 'MISSING_MAP_SCENE'
+  | 'MISSING_MAP_ATTRIBUTION'
+  | 'UNNUMBERED_BINDING';
   message: string;
 }
 
@@ -68,8 +68,8 @@ export function runBrochurePreflight(story: StoryMap): BrochurePreflightReport {
       });
     }
     const fmt = page.layout?.format || story.format || 'a4-portrait';
-    if (fmt !== 'a4-portrait' && fmt !== 'a4-landscape') {
-      issues.push({ severity: 'warning', pageIndex: pIdx, code: 'NON_A4_FORMAT', message: `Page ${pIdx + 1} : format "${fmt}" normalisé en A4.` });
+    if (!story.pdfPageConfig && fmt !== 'a4-portrait' && fmt !== 'a4-landscape') {
+      issues.push({ severity: 'warning', pageIndex: pIdx, code: 'NON_A4_FORMAT', message: `Page ${pIdx + 1} : format "${fmt}" calibré pour l'impression PDF.` });
     }
     const pageSourceText = (page.blocks || [])
       .filter((blk) => (blk.type === 'source' || blk.type === 'legend') && String(blk.data.text || '').trim().length > 0)
@@ -82,7 +82,7 @@ export function runBrochurePreflight(story: StoryMap): BrochurePreflightReport {
       }
       if (b.type === 'map') {
         mapCount++;
-        const targetMapId = (b.binding?.mapId || b.data?.mapId) as string | undefined;
+        const targetMapId = (b.data?.mapId || b.binding?.mapId) as string | undefined;
         const mapScene = targetMapId ? maps.find((m) => m.id === targetMapId) : maps[0];
         if (!mapScene) {
           issues.push({

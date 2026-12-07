@@ -5,12 +5,14 @@
 import React, { useState } from 'react';
 import { Block, BlockType, ProjectMode } from '../../types/project';
 import { BlockVisualOverride, BlockStyleMode } from '../../types/theme';
-import { getAvailableCatalogItems } from '../../core/blockCatalog';
+import { getAvailableCatalogItems, BlockCatalogItem } from '../../core/blockCatalog';
+import { useStory } from '../../context/StoryContext';
 import { BlockInspectorWebControls } from './BlockInspectorWebControls';
+import { WysiwygText } from '../document/WysiwygText';
 import { X, Sliders, RotateCcw, Check, Link2 } from 'lucide-react';
 
 export interface BlockInspectorModalProps {
-  isOpen: boolean; block: Block | null; mode: ProjectMode; initialTab?: 'content' | 'replace' | 'style';
+  isOpen: boolean; block: Block | null; mode: ProjectMode; customItems?: BlockCatalogItem[]; disabledTypes?: Partial<Record<BlockType, string>>; initialTab?: 'content' | 'replace' | 'style';
   onUpdateData: (id: string, patch: Record<string, unknown>) => void;
   onChangeType: (id: string, newType: BlockType) => void;
   onUpdateStyle: (id: string, override?: BlockVisualOverride) => void;
@@ -18,10 +20,11 @@ export interface BlockInspectorModalProps {
 }
 
 const BlockInspectorContent: React.FC<Omit<BlockInspectorModalProps, 'isOpen' | 'block'> & { block: Block }> = ({
-  block, mode, initialTab, onUpdateData, onChangeType, onUpdateStyle, onResetBlock, onOpenBinding, onClose,
+  block, mode, customItems, disabledTypes, initialTab, onUpdateData, onChangeType, onUpdateStyle, onResetBlock, onOpenBinding, onClose,
 }) => {
+  const { story } = useStory();
   const [tab, setTab] = useState<'content' | 'style'>(initialTab === 'style' ? 'style' : 'content');
-  const catalog = getAvailableCatalogItems(mode);
+  const catalog = customItems || getAvailableCatalogItems(mode);
   const ov: BlockVisualOverride = block.styleOverride || { styleMode: 'inherit' };
   const styleMode: BlockStyleMode = ov.styleMode || 'inherit';
 
@@ -51,46 +54,38 @@ const BlockInspectorContent: React.FC<Omit<BlockInspectorModalProps, 'isOpen' | 
               <div>
                 <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Type de bloc (conserve les données compatibles)</label>
                 <select className="input" style={{ width: '100%' }} value={block.type} onChange={(e) => onChangeType(block.id, e.target.value as BlockType)}>
-                  {catalog.map((item) => <option key={item.type} value={item.type}>{item.label} — {item.description}</option>)}
+                  {catalog.map((item) => <option key={item.type} value={item.type} disabled={Boolean(disabledTypes?.[item.type])}>{item.label} — {disabledTypes?.[item.type] || item.description}</option>)}
                 </select>
               </div>
 
               {['title', 'text', 'callout', 'legend', 'source'].includes(block.type) && (
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Texte / Contenu éditorial</label>
-                  <textarea className="input" rows={4} style={{ width: '100%', resize: 'vertical', fontFamily: 'inherit' }} value={String(block.data.text || '')} onChange={(e) => onUpdateData(block.id, { text: e.target.value })} />
+                  <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Texte / Contenu éditorial (WYSIWYG)</label>
+                  <div style={{ border: '1px solid var(--border)', borderRadius: '6px', minHeight: '92px', padding: '6px', background: 'var(--surface-2)' }}>
+                    <WysiwygText value={String(block.data.text || '')} onChange={(html) => onUpdateData(block.id, { text: html })} isEditable />
+                  </div>
                 </div>
               )}
 
               {(block.type === 'image' || block.type === 'gallery') && (
                 <>
-                  <div>
-                    <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>URL de l’image principale</label>
-                    <input type="text" className="input" style={{ width: '100%' }} value={String(block.data.url || '')} onChange={(e) => onUpdateData(block.id, { url: e.target.value })} placeholder="https://..." />
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                    <div>
-                      <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Légende / Crédit</label>
-                      <input type="text" className="input" style={{ width: '100%' }} value={String(block.data.caption || '')} onChange={(e) => onUpdateData(block.id, { caption: e.target.value })} />
-                    </div>
-                    <div>
-                      <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Texte alternatif (Alt)</label>
-                      <input type="text" className="input" style={{ width: '100%' }} value={String(block.data.alt || '')} onChange={(e) => onUpdateData(block.id, { alt: e.target.value })} />
-                    </div>
+                  <div><label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>URL de l’image principale (lien web)</label><input type="text" className="input" style={{ width: '100%' }} value={String(block.data.url || '')} onChange={(e) => onUpdateData(block.id, { url: e.target.value })} placeholder="https://..." /></div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                    <div><label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '3px' }}>Légende</label><input type="text" className="input" style={{ width: '100%' }} value={String(block.data.caption || '')} onChange={(e) => onUpdateData(block.id, { caption: e.target.value })} /></div>
+                    <div><label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '3px' }}>Texte alternatif (Alt)</label><input type="text" className="input" style={{ width: '100%' }} value={String(block.data.alt || '')} onChange={(e) => onUpdateData(block.id, { alt: e.target.value })} /></div>
+                    <div><label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '3px' }}>Citation / Crédit externe</label><input type="text" className="input" style={{ width: '100%' }} value={String(block.data.credit || '')} onChange={(e) => onUpdateData(block.id, { credit: e.target.value })} placeholder="© Auteur / Domaine" /></div>
+                    <div><label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '3px' }}>Lien source externe (opt.)</label><input type="text" className="input" style={{ width: '100%' }} value={String(block.data.sourceUrl || '')} onChange={(e) => onUpdateData(block.id, { sourceUrl: e.target.value })} placeholder="https://..." /></div>
                   </div>
                 </>
               )}
 
               {block.type === 'map' && (
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                  <div>
-                    <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Titre de la carte</label>
-                    <input type="text" className="input" style={{ width: '100%' }} value={String(block.data.title || '')} onChange={(e) => onUpdateData(block.id, { title: e.target.value })} />
-                  </div>
-                  <div>
-                    <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Crédits / Attributions</label>
-                    <input type="text" className="input" style={{ width: '100%' }} value={String(block.data.caption || '')} onChange={(e) => onUpdateData(block.id, { caption: e.target.value })} />
-                  </div>
+                  {story?.maps && story.maps.length > 0 && (
+                    <div style={{ gridColumn: '1 / -1' }}><label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Scène cartographique affichée</label><select className="input" style={{ width: '100%' }} value={String(block.data.mapId || block.binding?.mapId || story.maps[0]?.id || '')} onChange={(e) => onUpdateData(block.id, { mapId: e.target.value })}>{story.maps.map((m, i) => <option key={m.id} value={m.id}>{m.name || `Carte ${i + 1}`}</option>)}</select></div>
+                  )}
+                  <div><label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Titre de la carte</label><input type="text" className="input" style={{ width: '100%' }} value={String(block.data.title || '')} onChange={(e) => onUpdateData(block.id, { title: e.target.value })} /></div>
+                  <div><label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Crédits / Attributions</label><input type="text" className="input" style={{ width: '100%' }} value={String(block.data.caption || '')} onChange={(e) => onUpdateData(block.id, { caption: e.target.value })} /></div>
                 </div>
               )}
 

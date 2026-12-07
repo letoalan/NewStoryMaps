@@ -21,7 +21,7 @@
 
 .editor {
     --outline-w: 268px;
-    --inspector-w: 336px;
+    --inspector-w: 390px;
     display: grid;
     grid-template-rows: var(--topbar-h) minmax(0, 1fr);
     grid-template-columns: var(--outline-w) minmax(0, 1fr) var(--inspector-w);

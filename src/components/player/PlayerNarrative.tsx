@@ -8,7 +8,9 @@ import { Story } from '../../types/story';
 import { ChevronLeft, ChevronRight, Play, Pause } from 'lucide-react';
 import { sanitizeHTML } from '../../core/sanitize';
 import { resolveVisualStyle } from '../../core/themeResolver';
+import { resolveStepBlocks } from '../../core/stepBlocks';
 import { HeroSection } from '../document/HeroSection';
+import { StepBlockGrid } from '../editor/StepBlockGrid';
 
 export interface PlayerTransferState {
   fromStep: Step;
@@ -78,13 +80,21 @@ export const PlayerNarrative: React.FC<PlayerNarrativeProps> = ({
             {index === 0 && story?.hero?.enabled && (
               <HeroSection hero={story.hero} fallbackTitle={story.title} fallbackSubtitle={story.subtitle} fallbackLogo={story.brand?.logo} outputProfile="web-interactive" />
             )}
-            {step.media?.url && (
-              <div style={{ marginBottom: '16px' }}>
-                <img src={step.media.url} alt={step.title} style={{ width: '100%', maxHeight: '200px', objectFit: 'cover', borderRadius: '8px' }} />
-                {step.media.caption && <p style={{ margin: '6px 0 0', fontSize: '12px', color: vStyle.mutedTextColor }}>{step.media.caption}</p>}
-              </div>
+            {Array.isArray(step.blocks) ? (
+              step.blocks.length > 0 ? (
+                <StepBlockGrid story={story as any} blocks={resolveStepBlocks(step)} isEditable={false} />
+              ) : null
+            ) : (
+              <>
+                {step.media?.url && (
+                  <div style={{ marginBottom: '16px' }}>
+                    <img src={step.media.url} alt={step.title} style={{ width: '100%', maxHeight: '200px', objectFit: 'cover', borderRadius: '8px' }} />
+                    {step.media.caption && <p style={{ margin: '6px 0 0', fontSize: '12px', color: vStyle.mutedTextColor }}>{step.media.caption}</p>}
+                  </div>
+                )}
+                <div style={{ fontSize: '14px', lineHeight: 1.6, color: vStyle.textColor }} dangerouslySetInnerHTML={{ __html: sanitizeHTML(step.description) }} />
+              </>
             )}
-            <div style={{ fontSize: '14px', lineHeight: 1.6, color: vStyle.textColor }} dangerouslySetInnerHTML={{ __html: sanitizeHTML(step.description) }} />
           </>
         )}
       </div>

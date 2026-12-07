@@ -123,6 +123,30 @@ export function buildStoryRuntimeScript(safeAccent: string): string {
       animateSegmentVehicle(fromStep, toStep, animCfg);
     }
 
+    function renderStepBlockEl(b) {
+      const box = document.createElement('div');
+      box.style.cssText = 'grid-column:' + ((b.x || 0) + 1) + ' / span ' + (b.w || 1) + ';grid-row:' + ((b.y || 0) + 1) + ' / span ' + (b.h || 1) + ';min-width:0;';
+      const d = b.data || {};
+      if (b.type === 'image' || b.type === 'gallery') {
+        const u = d.url || (Array.isArray(d.images) ? d.images[0] : '') || '';
+        if (u) { const img = document.createElement('img'); img.src = u; img.alt = d.alt || ''; img.style.cssText = 'width:100%;height:100%;max-height:200px;object-fit:cover;border-radius:8px;margin:0;'; box.appendChild(img); }
+        if (d.caption) { const cap = document.createElement('div'); cap.style.cssText = 'font-size:11px;opacity:.8;margin-top:3px;'; cap.innerHTML = d.caption; box.appendChild(cap); }
+      } else if (b.type === 'table') {
+        const tbl = document.createElement('table'); tbl.style.cssText = 'width:100%;border-collapse:collapse;font-size:12px;';
+        const hdrs = Array.isArray(d.headers) ? d.headers : []; const rows = Array.isArray(d.rows) ? d.rows : [];
+        if (hdrs.length) { const tr = document.createElement('tr'); hdrs.forEach(h => { const th = document.createElement('th'); th.style.cssText = 'border:1px solid #cbd5e1;padding:4px;text-align:left;'; th.innerHTML = String(h || ''); tr.appendChild(th); }); tbl.appendChild(tr); }
+        rows.forEach(r => { const tr = document.createElement('tr'); (Array.isArray(r) ? r : []).forEach(c => { const td = document.createElement('td'); td.style.cssText = 'border:1px solid #cbd5e1;padding:4px;'; td.innerHTML = String(c || ''); tr.appendChild(td); }); tbl.appendChild(tr); });
+        box.appendChild(tbl);
+      } else {
+        const div = document.createElement('div');
+        if (b.type === 'callout') div.style.cssText = 'padding:8px 10px;border-left:4px solid ' + safeAccent + ';background:rgba(128,128,128,0.1);border-radius:6px;';
+        else if (b.type === 'title') div.style.cssText = 'font-weight:700;font-size:16px;';
+        else if (b.type === 'source' || b.type === 'legend') div.style.cssText = 'font-size:11px;opacity:0.8;';
+        div.innerHTML = d.text || ''; box.appendChild(div);
+      }
+      return box;
+    }
+
     function renderStep() {
       inTransfer = false;
       const step = steps[currentIdx] || { title: '', description: '' };
@@ -130,8 +154,17 @@ export function buildStoryRuntimeScript(safeAccent: string): string {
       document.getElementById('step-title').textContent = step.title;
       const body = document.getElementById('step-body'); body.textContent = '';
       if (currentIdx === 0) { const tpl = document.getElementById('hero-template'); if (tpl && tpl.innerHTML) { const h = document.createElement('div'); h.innerHTML = tpl.innerHTML; body.appendChild(h); } }
-      if (step.media && step.media.url) { const img = document.createElement('img'); img.src = step.media.url; img.alt = step.media.alt || step.title || ''; body.appendChild(img); }
-      const desc = document.createElement('div'); desc.innerHTML = step.description || ''; body.appendChild(desc);
+      if (Array.isArray(step.blocks)) {
+        if (step.blocks.length > 0) {
+          const grid = document.createElement('div');
+          grid.style.cssText = 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-items:start;';
+          step.blocks.forEach(b => grid.appendChild(renderStepBlockEl(b)));
+          body.appendChild(grid);
+        }
+      } else {
+        if (step.media && step.media.url) { const img = document.createElement('img'); img.src = step.media.url; img.alt = step.media.alt || step.title || ''; body.appendChild(img); }
+        const desc = document.createElement('div'); desc.innerHTML = step.description || ''; body.appendChild(desc);
+      }
       const total = steps.length || 1;
       document.getElementById('step-count').textContent = (currentIdx + 1) + ' / ' + total;
       document.getElementById('btn-prev').disabled = currentIdx === 0; document.getElementById('btn-next').disabled = currentIdx === total - 1;

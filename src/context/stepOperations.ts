@@ -2,15 +2,18 @@
  * StoryMap — Opérations sur les étapes d'un récit (Add, Delete, Update, Reorder)
  */
 
-import { StoryMap } from '../types/story';
-import { Step } from '../types/step';
+import type { StoryMap } from '../types/story';
+import type { Step } from '../types/step';
 
 export function performAddStep(story: StoryMap): { updatedStory: StoryMap; newIndex: number } {
   const last = story.steps[story.steps.length - 1];
   const newStep: Step = {
     id: 'step-' + Date.now(),
     title: 'Nouvelle étape',
-    description: '<p>Description de l’étape...</p>',
+    description: '',
+    blocks: [],
+    gridColumns: 4,
+    gridRows: 5,
     camera: last ? { ...last.camera } : { center: [2.3522, 48.8566], zoom: 4, pitch: 0, bearing: 0 },
     markers: [{ coordinates: last ? [...last.camera.center] : [2.3522, 48.8566], style: { color: story.appearance.accentColor || '#0b7fb0' } }],
   };

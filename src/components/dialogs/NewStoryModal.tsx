@@ -1,21 +1,23 @@
 /**
- * StoryMap — Assistant de création d'un nouveau projet (3 modes, charte partagée, Hero & Véhicules — N2/N3/N4)
+ * StoryMap — Assistant de création d'un nouveau projet (3 modes, charte algorithmique Claire/Sombre/Colorée, Hero & Véhicules)
  */
 
-import React, { useState } from 'react';
-import { X, Map, Layers, FileText, ChevronDown, ChevronUp, Image, Navigation, Palette, LayoutTemplate, FileCode } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { X, Map, Layers, FileText, LayoutTemplate } from 'lucide-react';
 import { ProjectBrand, ProjectMode } from '../../types/project';
-import { PageFormat } from '../../types/grid';
+import { PageFormat, PdfPageConfig } from '../../types/grid';
 import { SharedThemeTokens, HeroConfig, RouteAnimationConfig, VehicleType } from '../../types/theme';
-import type { GraphicCharterDoc } from '../../types/graphicCharter';
+import type { GraphicCharterDoc, CharterContextType } from '../../types/graphicCharter';
 import { CreateStoryOptions } from '../../types/context';
-import { FONT_CATALOG, DEFAULT_THEME_TOKENS, isDarkColor } from '../../core/themeResolver';
-import { VEHICLE_CATALOG } from '../../core/vehicleCatalog';
+import { DEFAULT_THEME_TOKENS, isDarkColor } from '../../core/themeResolver';
 import { cleanGoogleRedirectUrl } from '../../core/videoEmbed';
 import { PAGE_STRUCTURAL_TEMPLATES } from '../../core/layoutTemplates';
 import { createThemedHeroSvg, DEFAULT_HERO_PHOTO } from '../../core/heroRenderer';
-import { getCharterLogoForContext } from '../../core/charterContext';
+import { bundleCharterVariants, getCharterLogoForContext } from '../../core/charterContext';
+import { deriveCharterVariantsAlgorithmically } from '../../core/charterAlgorithm';
 import { CharterImportModal } from './CharterImportModal';
+import { NewStoryCharterSection } from './NewStoryCharterSection';
+import { BrochurePdfSizePanel } from './BrochurePdfSizePanel';
 
 interface NewStoryModalProps {
   isOpen: boolean;
@@ -27,26 +29,48 @@ interface NewStoryModalProps {
 export const NewStoryModal: React.FC<NewStoryModalProps> = ({ isOpen, initialMode = 'storymap', onClose, onCreate }) => {
   const [title, setTitle] = useState(''), [mode, setMode] = useState<ProjectMode>(initialMode);
   const [format, setFormat] = useState<PageFormat>('a4-portrait'), [templateId, setTemplateId] = useState<string>('');
+  const [pdfPageConfig, setPdfPageConfig] = useState<PdfPageConfig>({ preset: 'a4', orientation: 'portrait', marginMm: 15 });
   const [cornerStyle, setCornerStyle] = useState<'rounded' | 'square'>('rounded'), [showAdvanced, setShowAdvanced] = useState(false);
-  const [logo, setLogo] = useState(''), [headingFont, setHeadingFont] = useState('Inter'), [bodyFont, setBodyFont] = useState('Inter');
+  const [logo, setLogo] = useState(''), [logoCredit, setLogoCredit] = useState(''), [headingFont, setHeadingFont] = useState('Inter'), [bodyFont, setBodyFont] = useState('Inter');
   const [primaryColor, setPrimaryColor] = useState('#0b7fb0'), [secondaryColor, setSecondaryColor] = useState('#161b25'), [accentColor, setAccentColor] = useState('#ffcf5c');
+  const [selectedCtx, setSelectedCtx] = useState<CharterContextType>('light');
   const [vehicle, setVehicle] = useState<VehicleType>('none'), [heroEnabled, setHeroEnabled] = useState(false);
-  const [heroMediaType, setHeroMediaType] = useState<'photo' | 'video'>('photo'), [heroMediaUrl, setHeroMediaUrl] = useState(''), [heroPosterUrl, setHeroPosterUrl] = useState('');
+  const [heroMediaType, setHeroMediaType] = useState<'photo' | 'video'>('photo'), [heroMediaUrl, setHeroMediaUrl] = useState(''), [heroPosterUrl, setHeroPosterUrl] = useState(''), [heroCredit, setHeroCredit] = useState('');
   const [isCharterModalOpen, setIsCharterModalOpen] = useState(false), [importedCharter, setImportedCharter] = useState<GraphicCharterDoc | null>(null);
+
+  const liveVariants = useMemo(() => {
+    const base: GraphicCharterDoc = importedCharter || {
+      schemaVersion: '1.0.0', kind: 'graphic-charter', context: 'light',
+      project: { name: title || 'Nouveau projet' },
+      logo: { variants: { primary: logo || null, light: null, dark: null } },
+      colors: { primary: primaryColor, secondary: secondaryColor, accent: accentColor, text: '#1a1816', background: '#FFFFFF', surface: '#F3F4F4' },
+      typography: { heading: { family: headingFont, sizePx: 32 }, body: { family: bodyFont, sizePx: 16 } },
+      layout: { radiusPx: cornerStyle === 'square' ? 0 : 8 },
+    };
+    return deriveCharterVariantsAlgorithmically(base, importedCharter?.variants);
+  }, [importedCharter, title, logo, primaryColor, secondaryColor, accentColor, headingFont, bodyFont, cornerStyle]);
 
   if (!isOpen) return null;
 
-  const handleApplyCharter = (doc: GraphicCharterDoc) => {
-    setImportedCharter(doc);
-    if (!title.trim() || title.startsWith('Nouvelle ') || title.startsWith('Nouveau ')) if (doc.project?.name) setTitle(doc.project.name);
-    if (doc.colors.primary) setPrimaryColor(doc.colors.primary);
-    if (doc.colors.secondary) setSecondaryColor(doc.colors.secondary);
-    setAccentColor(doc.colors.accent || doc.colors.primary);
-    if (doc.typography?.heading?.family) setHeadingFont(doc.typography.heading.family);
-    if (doc.typography?.body?.family) setBodyFont(doc.typography.body.family);
-    if (doc.layout?.radiusPx !== undefined) setCornerStyle(doc.layout.radiusPx === 0 ? 'square' : 'rounded');
-    const resLogo = getCharterLogoForContext(doc, isDarkColor(doc.colors.background) ? 'dark' : (doc.context || 'light')) || doc.logo?.variants?.primary || doc.logo?.variants?.light || doc.logo?.variants?.dark;
+  const applyVariantSelection = (ctx: CharterContextType, sourceBundle?: Record<CharterContextType, GraphicCharterDoc>) => {
+    const v = (sourceBundle || liveVariants)[ctx];
+    setSelectedCtx(ctx);
+    if (v.colors.primary) setPrimaryColor(v.colors.primary);
+    if (v.colors.secondary) setSecondaryColor(v.colors.secondary);
+    setAccentColor(v.colors.accent || v.colors.primary);
+    if (v.typography?.heading?.family) setHeadingFont(v.typography.heading.family);
+    if (v.typography?.body?.family) setBodyFont(v.typography.body.family);
+    if (v.layout?.radiusPx !== undefined) setCornerStyle(v.layout.radiusPx === 0 ? 'square' : 'rounded');
+    const resLogo = getCharterLogoForContext(v, ctx) || v.logo?.variants?.primary || v.logo?.variants?.light || v.logo?.variants?.dark;
     if (resLogo) setLogo(resLogo);
+  };
+
+  const handleApplyCharter = (doc: GraphicCharterDoc) => {
+    const derived = deriveCharterVariantsAlgorithmically(doc, doc.variants);
+    const bundled = bundleCharterVariants(derived, doc.context || 'light');
+    setImportedCharter(bundled);
+    if ((!title.trim() || title.startsWith('Nouvelle ') || title.startsWith('Nouveau ')) && doc.project?.name) setTitle(doc.project.name);
+    applyVariantSelection(doc.context || 'light', derived);
     setShowAdvanced(true);
   };
 
@@ -57,131 +81,97 @@ export const NewStoryModal: React.FC<NewStoryModalProps> = ({ isOpen, initialMod
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const resolvedTitle = title.trim() || (mode === 'storymap' ? 'Nouvelle StoryMap' : mode === 'rich-document' ? 'Nouveau Document' : 'Nouvelle Brochure');
-    const isDark = importedCharter ? isDarkColor(importedCharter.colors.background) : false;
-    const pageBg = importedCharter?.colors.background || (isDark ? '#111827' : '#ffffff'), surfBg = importedCharter?.colors.surface || (isDark ? '#1F2937' : '#ffffff'), txtCol = importedCharter?.colors.text || (isDark ? '#F4F0E8' : '#1a1816');
-    const brand: ProjectBrand = { logo: logo || undefined, primaryFont: headingFont, secondaryFont: bodyFont, fontTitle: headingFont, fontBody: bodyFont, colors: [primaryColor, secondaryColor, accentColor], primaryColor, secondaryColor };
-    const themeTokens: Partial<SharedThemeTokens> = { ...DEFAULT_THEME_TOKENS, logo: logo || undefined, headingFont, bodyFont, fontTitle: headingFont, fontBody: bodyFont, primaryColor, secondaryColor, accentColor, pageBackground: pageBg, surfaceBackground: surfBg, textColor: txtCol, mutedTextColor: isDark ? 'rgba(244, 240, 232, 0.72)' : '#5c574f', borderColor: isDark ? 'rgba(244, 240, 232, 0.15)' : '#e2dfd9', titleSizePx: importedCharter?.typography?.heading?.sizePx || (isDark ? 40 : 32), bodySizePx: importedCharter?.typography?.body?.sizePx || 16, defaultVehicle: vehicle, radiusPx: cornerStyle === 'square' ? 0 : (importedCharter?.layout?.radiusPx ?? (isDark ? 2 : 8)) };
-    const fallbackImg = isDark ? createThemedHeroSvg(primaryColor, secondaryColor, pageBg) : DEFAULT_HERO_PHOTO;
+    const resolvedTitle = title.trim() || (mode === 'storymap' ? 'Nouvelle StoryMap' : mode === 'rich-document' ? 'Nouvelle Page Web' : 'Nouvelle Brochure');
+    const activeDoc = liveVariants[selectedCtx];
+    const pageBg = activeDoc.colors.background || '#ffffff', surfBg = activeDoc.colors.surface || '#ffffff', txtCol = activeDoc.colors.text || '#1a1816';
+    const isDark = isDarkColor(pageBg);
+    const effPrim = importedCharter ? activeDoc.colors.primary : primaryColor;
+    const effSec = importedCharter ? activeDoc.colors.secondary : secondaryColor;
+    const effAcc = importedCharter ? (activeDoc.colors.accent || effPrim) : accentColor;
+    const effLogo = logo || getCharterLogoForContext(activeDoc, selectedCtx) || undefined;
+    const effLogoCredit = logoCredit.trim() || undefined, effHeroCredit = heroCredit.trim() || undefined;
+    const brand: ProjectBrand = { logo: effLogo, logoCredit: effLogoCredit, primaryFont: headingFont, secondaryFont: bodyFont, fontTitle: headingFont, fontBody: bodyFont, colors: [effPrim, effSec, effAcc], primaryColor: effPrim, secondaryColor: effSec };
+    const themeTokens: Partial<SharedThemeTokens> = {
+      ...DEFAULT_THEME_TOKENS, logo: effLogo, logoCredit: effLogoCredit, headingFont, bodyFont, fontTitle: headingFont, fontBody: bodyFont,
+      primaryColor: effPrim, secondaryColor: effSec, accentColor: effAcc, pageBackground: pageBg, surfaceBackground: surfBg, textColor: txtCol,
+      mutedTextColor: isDark ? 'rgba(244, 240, 232, 0.72)' : '#5c574f', borderColor: isDark ? 'rgba(244, 240, 232, 0.15)' : '#e2dfd9',
+      titleSizePx: activeDoc.typography?.heading?.sizePx || (isDark ? 40 : 32), bodySizePx: activeDoc.typography?.body?.sizePx || 16,
+      defaultVehicle: vehicle, radiusPx: cornerStyle === 'square' ? 0 : (activeDoc.layout?.radiusPx ?? (isDark ? 2 : 8)),
+    };
+    const fallbackImg = isDark ? createThemedHeroSvg(effPrim, effSec, pageBg) : DEFAULT_HERO_PHOTO;
     const hero: HeroConfig | undefined = heroEnabled || mode !== 'storymap' ? {
       enabled: true, mediaType: heroMediaType, mediaUrl: cleanGoogleRedirectUrl(heroMediaUrl) || (heroMediaType === 'photo' ? fallbackImg : undefined), posterUrl: cleanGoogleRedirectUrl(heroPosterUrl) || fallbackImg,
-      fit: 'cover', focalPoint: { x: 50, y: 50 }, veilStyle: 'gradient', veilColor: primaryColor, veilOpacity: 0.45, heightPreset: 'medium', contentAlign: 'center', title: resolvedTitle, logoUrl: logo || undefined,
+      fit: 'cover', focalPoint: { x: 50, y: 50 }, veilStyle: 'gradient', veilColor: effPrim, veilOpacity: 0.45, heightPreset: 'medium', contentAlign: 'center', title: resolvedTitle, logoUrl: effLogo, logoCredit: effLogoCredit, credit: effHeroCredit,
     } : undefined;
     const routeAnimation: RouteAnimationConfig | undefined = vehicle !== 'none' ? { enabled: true, vehicle, durationSec: 4, durationMs: 4000, loop: true, orientToRoute: true, progressiveTrail: true, cameraFollow: true, pace: 'normal', climbProfile: 'balanced' } : undefined;
-
+    const resolvedFmt: PageFormat = mode === 'brochure' ? (pdfPageConfig.orientation === 'landscape' ? 'a4-landscape' : 'a4-portrait') : format;
     onCreate({
-      title: resolvedTitle, mode, format,
-      brand: showAdvanced || importedCharter ? brand : undefined,
-      themeTokens: showAdvanced || cornerStyle === 'square' || importedCharter ? themeTokens : undefined,
-      hero, routeAnimation, templateId: templateId || undefined,
-      graphicCharter: importedCharter || undefined,
+      title: resolvedTitle, mode, format: resolvedFmt, pdfPageConfig: mode === 'brochure' ? pdfPageConfig : undefined,
+      brand: showAdvanced || importedCharter || selectedCtx !== 'light' ? brand : undefined,
+      themeTokens: showAdvanced || cornerStyle === 'square' || importedCharter || selectedCtx !== 'light' ? themeTokens : undefined,
+      hero, routeAnimation, templateId: templateId || undefined, graphicCharter: bundleCharterVariants(liveVariants, selectedCtx),
     });
     onClose();
   };
 
-  const handleModeKeyDown = (m: ProjectMode, e: React.KeyboardEvent) => {
-    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); setMode(m); }
-  };
+  const handleModeKeyDown = (m: ProjectMode, e: React.KeyboardEvent) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); setMode(m); } };
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 1100, backgroundColor: 'rgba(0,0,0,0.5)', display: 'grid', placeItems: 'center', padding: '16px' }} onClick={onClose}>
-      <div className="dialog-box" style={{ background: 'var(--surface)', borderRadius: 'var(--r-lg)', width: '100%', maxWidth: '580px', border: '1px solid var(--border)', boxShadow: 'var(--shadow-lg)', maxHeight: '90vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }} onClick={(e) => e.stopPropagation()}>
-        <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <div className="dialog-box" style={{ background: 'var(--surface)', borderRadius: 'var(--r-lg)', width: '100%', maxWidth: '600px', border: '1px solid var(--border)', boxShadow: 'var(--shadow-lg)', maxHeight: '92vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }} onClick={(e) => e.stopPropagation()}>
+        <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <h2 style={{ fontSize: '16px', fontWeight: 600, margin: 0 }}>Créer un nouveau projet</h2>
           <button className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Fermer"><X size={18} /></button>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ padding: '20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <form onSubmit={handleSubmit} style={{ padding: '18px 20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div>
-            <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '8px' }}>1. Choisissez le mode de restitution</label>
+            <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>1. Choisissez le mode de restitution</label>
             <div role="radiogroup" aria-label="Mode de projet" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
-              <div role="radio" aria-checked={mode === 'storymap'} tabIndex={0} onKeyDown={(e) => handleModeKeyDown('storymap', e)} style={{ border: mode === 'storymap' ? '2px solid var(--accent)' : '1px solid var(--border)', borderRadius: 'var(--r)', padding: '12px 10px', cursor: 'pointer', background: mode === 'storymap' ? 'var(--accent-soft)' : 'var(--surface-2)', outline: 'none' }} onClick={() => setMode('storymap')}>
+              <div role="radio" aria-checked={mode === 'storymap'} tabIndex={0} onKeyDown={(e) => handleModeKeyDown('storymap', e)} style={{ border: mode === 'storymap' ? '2px solid var(--accent)' : '1px solid var(--border)', borderRadius: 'var(--r)', padding: '10px', cursor: 'pointer', background: mode === 'storymap' ? 'var(--accent-soft)' : 'var(--surface-2)', outline: 'none' }} onClick={() => setMode('storymap')}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}><Map size={16} color="var(--accent)" /><span style={{ fontSize: '12px', fontWeight: 700 }}>StoryMap</span></div>
-                <span className="badge" style={{ fontSize: '9.5px', background: '#dcfce7', color: '#15803d' }}>Disponible</span>
-                <p style={{ fontSize: '11px', color: 'var(--text-2)', margin: '6px 0 0', lineHeight: 1.3 }}>Récit guidé, carte 3D, parcours animés & tableur.</p>
+                <p style={{ fontSize: '11px', color: 'var(--text-2)', margin: 0, lineHeight: 1.3 }}>Récit guidé, carte 3D, grille par étape &amp; tableur.</p>
               </div>
-
-              <div role="radio" aria-checked={mode === 'rich-document'} tabIndex={0} onKeyDown={(e) => handleModeKeyDown('rich-document', e)} style={{ border: mode === 'rich-document' ? '2px solid #7e22ce' : '1px solid var(--border)', borderRadius: 'var(--r)', padding: '12px 10px', cursor: 'pointer', background: mode === 'rich-document' ? 'rgba(126, 34, 206, 0.08)' : 'var(--surface-2)', outline: 'none' }} onClick={() => setMode('rich-document')}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}><Layers size={16} color="#7e22ce" /><span style={{ fontSize: '12px', fontWeight: 700 }}>Document</span></div>
-                <span className="badge" style={{ fontSize: '9.5px', background: '#dcfce7', color: '#15803d' }}>Disponible</span>
-                <p style={{ fontSize: '11px', color: 'var(--text-2)', margin: '6px 0 0', lineHeight: 1.3 }}>Grille de blocs, couverture Hero, cartes liées & présentation.</p>
+              <div role="radio" aria-checked={mode === 'rich-document'} tabIndex={0} onKeyDown={(e) => handleModeKeyDown('rich-document', e)} style={{ border: mode === 'rich-document' ? '2px solid #7e22ce' : '1px solid var(--border)', borderRadius: 'var(--r)', padding: '10px', cursor: 'pointer', background: mode === 'rich-document' ? 'rgba(126, 34, 206, 0.08)' : 'var(--surface-2)', outline: 'none' }} onClick={() => setMode('rich-document')}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}><Layers size={16} color="#7e22ce" /><span style={{ fontSize: '12px', fontWeight: 700 }}>Page Web</span></div>
+                <p style={{ fontSize: '11px', color: 'var(--text-2)', margin: 0, lineHeight: 1.3 }}>Grille web, boutons d’action, formulaire client &amp; cartes.</p>
               </div>
-
-              <div role="radio" aria-checked={mode === 'brochure'} tabIndex={0} onKeyDown={(e) => handleModeKeyDown('brochure', e)} style={{ border: mode === 'brochure' ? '2px solid #b45309' : '1px solid var(--border)', borderRadius: 'var(--r)', padding: '12px 10px', cursor: 'pointer', background: mode === 'brochure' ? 'rgba(180, 83, 9, 0.08)' : 'var(--surface-2)', outline: 'none' }} onClick={() => setMode('brochure')}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}><FileText size={16} color="#b45309" /><span style={{ fontSize: '12px', fontWeight: 700 }}>Brochure A4</span></div>
-                <span className="badge" style={{ fontSize: '9.5px', background: '#dcfce7', color: '#15803d' }}>Disponible</span>
-                <p style={{ fontSize: '11px', color: 'var(--text-2)', margin: '6px 0 0', lineHeight: 1.3 }}>Mise en page A4 fixe, cartes statiques numérotées & PDF.</p>
+              <div role="radio" aria-checked={mode === 'brochure'} tabIndex={0} onKeyDown={(e) => handleModeKeyDown('brochure', e)} style={{ border: mode === 'brochure' ? '2px solid #b45309' : '1px solid var(--border)', borderRadius: 'var(--r)', padding: '10px', cursor: 'pointer', background: mode === 'brochure' ? 'rgba(180, 83, 9, 0.08)' : 'var(--surface-2)', outline: 'none' }} onClick={() => setMode('brochure')}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}><FileText size={16} color="#b45309" /><span style={{ fontSize: '12px', fontWeight: 700 }}>Brochure</span></div>
+                <p style={{ fontSize: '11px', color: 'var(--text-2)', margin: 0, lineHeight: 1.3 }}>Mise en page imprimable, repères numérotés &amp; PDF.</p>
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: mode === 'storymap' ? '1fr' : '1.6fr 1fr 1fr 1fr', gap: '8px' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>2. Titre du projet</label>
-              <input type="text" className="input" style={{ width: '100%' }} placeholder={mode === 'storymap' ? 'Ex: Le tour du monde en cinq capitales' : 'Ex: Atlas territorial 2026'} value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
-            </div>
+          <div style={{ display: 'grid', gridTemplateColumns: mode === 'storymap' ? '1fr' : mode === 'brochure' ? '1.8fr 1fr 1fr' : '1.6fr 1fr 1fr 1fr', gap: '8px' }}>
+            <div><label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, marginBottom: '4px' }}>2. Titre du projet</label><input type="text" className="input" style={{ width: '100%' }} placeholder={mode === 'storymap' ? 'Ex: Le tour du monde' : 'Ex: Atlas territorial 2026'} value={title} onChange={(e) => setTitle(e.target.value)} autoFocus /></div>
             {mode !== 'storymap' && (
               <>
-                <div><label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>Format</label><select className="input" style={{ width: '100%' }} value={format} onChange={(e) => setFormat(e.target.value as PageFormat)}><option value="a4-portrait">A4 Portrait</option><option value="a4-landscape">A4 Paysage</option><option value="screen-16-9">Écran 16/9</option><option value="responsive">Responsive</option></select></div>
-                <div><label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}><LayoutTemplate size={12} /> Structure</label><select className="input" style={{ width: '100%' }} value={templateId} onChange={(e) => setTemplateId(e.target.value)}><option value="">Grille libre</option>{PAGE_STRUCTURAL_TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select></div>
-                <div><label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>Bords</label><select className="input" style={{ width: '100%' }} value={cornerStyle} onChange={(e) => setCornerStyle(e.target.value as 'rounded' | 'square')}><option value="rounded">Bords arrondis</option><option value="square">Bords carrés</option></select></div>
+                {mode !== 'brochure' && (
+                  <div><label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, marginBottom: '4px' }}>Format</label><select className="input" style={{ width: '100%' }} value={format} onChange={(e) => setFormat(e.target.value as PageFormat)}><option value="responsive">Responsive</option><option value="screen-16-9">Écran 16/9</option><option value="a4-portrait">A4 Portrait</option><option value="a4-landscape">A4 Paysage</option></select></div>
+                )}
+                <div><label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, marginBottom: '4px' }}><LayoutTemplate size={12} /> Structure</label><select className="input" style={{ width: '100%' }} value={templateId} onChange={(e) => setTemplateId(e.target.value)}><option value="">Grille libre</option>{PAGE_STRUCTURAL_TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select></div>
+                <div><label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, marginBottom: '4px' }}>Bords</label><select className="input" style={{ width: '100%' }} value={cornerStyle} onChange={(e) => setCornerStyle(e.target.value as 'rounded' | 'square')}><option value="rounded">Arrondis</option><option value="square">Carrés</option></select></div>
               </>
             )}
           </div>
 
-          <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--r)', overflow: 'hidden' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--surface-2)', padding: '6px 12px' }}>
-              <button type="button" className="btn btn-ghost btn-xs" style={{ padding: '4px', gap: '6px' }} onClick={() => setShowAdvanced(!showAdvanced)}>
-                <Palette size={14} color="var(--accent)" />
-                <span style={{ fontWeight: 600 }}>3. Charte graphique & Hero (facultatif)</span>
-                {showAdvanced ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-              </button>
-              <button type="button" className="btn btn-ghost btn-xs" onClick={() => setIsCharterModalOpen(true)} title="Importer ou pré-remplir avec la charte JSON (Escale & Nature)">
-                <FileCode size={13} color="var(--accent)" /> <span>Importer charte JSON</span>
-              </button>
-            </div>
-            {showAdvanced && (
-              <div style={{ padding: '14px', background: 'var(--surface-2)', display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '12px' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                  <div><label style={{ fontWeight: 500, display: 'block', marginBottom: '4px' }}>Logo (URL ou fichier local)</label><input type="text" className="input" placeholder="https://example.com/logo.png" value={logo} onChange={(e) => setLogo(e.target.value)} style={{ width: '100%' }} /></div>
-                  <div><label style={{ fontWeight: 500, display: 'block', marginBottom: '4px' }}>Importer un logo</label><input type="file" accept="image/*" onChange={(e) => handleFile(e, setLogo)} style={{ fontSize: '11px', marginTop: '4px' }} /></div>
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                  <div><label style={{ fontWeight: 500, display: 'block', marginBottom: '4px' }}>Police de titrage</label><select className="input" value={headingFont} onChange={(e) => setHeadingFont(e.target.value)} style={{ width: '100%' }}>{FONT_CATALOG.map((f) => <option key={f.family} value={f.family}>{f.label} ({f.category})</option>)}</select></div>
-                  <div><label style={{ fontWeight: 500, display: 'block', marginBottom: '4px' }}>Police de corps</label><select className="input" value={bodyFont} onChange={(e) => setBodyFont(e.target.value)} style={{ width: '100%' }}>{FONT_CATALOG.map((f) => <option key={f.family} value={f.family}>{f.label} ({f.category})</option>)}</select></div>
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', alignItems: 'center' }}>
-                  <div>
-                    <label style={{ fontWeight: 500, display: 'block', marginBottom: '4px' }}>3 Couleurs (Primaire, Secondaire, Accent)</label>
-                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                      <input type="color" value={primaryColor} onChange={(e) => setPrimaryColor(e.target.value)} title="Couleur primaire" /><input type="color" value={secondaryColor} onChange={(e) => setSecondaryColor(e.target.value)} title="Couleur secondaire" /><input type="color" value={accentColor} onChange={(e) => setAccentColor(e.target.value)} title="Couleur d’accentuation" /><span style={{ fontSize: '10.5px', color: 'var(--text-3)' }}>{primaryColor} · {accentColor}</span>
-                    </div>
-                  </div>
-                  <div>
-                    <label style={{ fontWeight: 500, display: 'block', marginBottom: '4px' }}><Navigation size={12} /> Véhicule de parcours</label>
-                    <select className="input" value={vehicle} onChange={(e) => setVehicle(e.target.value as VehicleType)} style={{ width: '100%' }}>{VEHICLE_CATALOG.map((v) => <option key={v.id} value={v.id}>{v.emoji} {v.label}</option>)}</select>
-                  </div>
-                </div>
-                <div style={{ borderTop: '1px solid var(--border)', paddingTop: '10px' }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600, cursor: 'pointer', marginBottom: heroEnabled ? '8px' : 0 }}>
-                    <input type="checkbox" checked={heroEnabled} onChange={(e) => setHeroEnabled(e.target.checked)} /><Image size={14} color="var(--accent)" /><span>Activer une couverture Hero d’ouverture (Photo ou Vidéo)</span>
-                  </label>
-                  {heroEnabled && (
-                    <div style={{ display: 'grid', gridTemplateColumns: mode === 'brochure' ? '1fr 1fr' : '110px 1fr auto', gap: '8px', alignItems: 'center' }}>
-                      {mode !== 'brochure' && <select className="input" value={heroMediaType} onChange={(e) => setHeroMediaType(e.target.value as 'photo' | 'video')}><option value="photo">Photographie</option><option value="video">Vidéo Web</option></select>}
-                      <input type="text" className="input" placeholder={heroMediaType === 'video' ? 'URL vidéo MP4/WebM...' : 'URL image de couverture...'} value={heroMediaUrl} onChange={(e) => setHeroMediaUrl(e.target.value)} />
-                      <input type="file" accept={heroMediaType === 'video' ? 'video/mp4,video/webm,video/ogg' : 'image/*'} onChange={(e) => handleFile(e, setHeroMediaUrl)} style={{ fontSize: '10.5px', maxWidth: '150px' }} />
-                      {heroMediaType === 'video' && <input type="text" className="input" style={{ gridColumn: '1 / -1' }} placeholder="URL image poster obligatoire pour l’impression A4..." value={heroPosterUrl} onChange={(e) => setHeroPosterUrl(e.target.value)} />}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' }}>
-            <button type="button" className="btn btn-ghost" onClick={onClose}>Annuler</button>
-            <button type="submit" className="btn btn-primary">Créer le projet</button>
-          </div>
+          {mode === 'brochure' && (
+            <BrochurePdfSizePanel pdfConfig={pdfPageConfig} onChange={(next) => { setPdfPageConfig(next); setFormat(next.orientation === 'landscape' ? 'a4-landscape' : 'a4-portrait'); }} />
+          )}
+
+          <NewStoryCharterSection
+            mode={mode} showAdvanced={showAdvanced} onToggleAdvanced={() => setShowAdvanced(!showAdvanced)} onOpenCharterModal={() => setIsCharterModalOpen(true)}
+            liveVariants={liveVariants} selectedCtx={selectedCtx} onSelectCtx={(c) => applyVariantSelection(c)}
+            logo={logo} onLogoChange={setLogo} logoCredit={logoCredit} onLogoCreditChange={setLogoCredit} headingFont={headingFont} onHeadingFontChange={setHeadingFont} bodyFont={bodyFont} onBodyFontChange={setBodyFont}
+            primaryColor={primaryColor} onPrimaryColorChange={setPrimaryColor} secondaryColor={secondaryColor} onSecondaryColorChange={setSecondaryColor}
+            accentColor={accentColor} onAccentColorChange={setAccentColor} vehicle={vehicle} onVehicleChange={setVehicle}
+            heroEnabled={heroEnabled} onHeroEnabledChange={setHeroEnabled} heroMediaType={heroMediaType} onHeroMediaTypeChange={setHeroMediaType}
+            heroMediaUrl={heroMediaUrl} onHeroMediaUrlChange={setHeroMediaUrl} heroPosterUrl={heroPosterUrl} onHeroPosterUrlChange={setHeroPosterUrl}
+            heroCredit={heroCredit} onHeroCreditChange={setHeroCredit}
+            onFileUpload={handleFile}
+          />
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' }}><button type="button" className="btn btn-ghost" onClick={onClose}>Annuler</button><button type="submit" className="btn btn-primary">Créer le projet</button></div>
         </form>
       </div>
       <CharterImportModal isOpen={isCharterModalOpen} onClose={() => setIsCharterModalOpen(false)} onApply={handleApplyCharter} initialCharter={importedCharter} />

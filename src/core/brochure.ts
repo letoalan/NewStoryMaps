@@ -4,7 +4,8 @@
 
 import type { StoryMap } from '../types/story';
 import type { Block, BlockType, Page, ProjectMap } from '../types/project';
-import { refitBlocksDetailed, getGridDimensions } from './grid';
+import { refitBlocksDetailed } from './grid';
+import { resolveBrochureDimensions } from './pdfPageFormats';
 export * from './brochurePreflight';
 
 export interface BrochureConversionReport {
@@ -48,9 +49,9 @@ export function convertRichDocumentToBrochure(source: StoryMap): {
 } {
   const targetId = `brochure-${Date.now()}`;
   const targetFormat: 'a4-portrait' | 'a4-landscape' =
-    source.format === 'a4-landscape' ? 'a4-landscape' : 'a4-portrait';
+    source.pdfPageConfig?.orientation === 'landscape' || source.format === 'a4-landscape' ? 'a4-landscape' : 'a4-portrait';
   const formatChanged = source.format !== targetFormat;
-  const dims = getGridDimensions(targetFormat);
+  const dims = resolveBrochureDimensions(source.pdfPageConfig, targetFormat);
 
   let adaptedGalleriesCount = 0;
   let numberedBindingsCount = 0;
@@ -96,7 +97,7 @@ export function convertRichDocumentToBrochure(source: StoryMap): {
 
   sourcePages.forEach((page, pIdx) => {
     const webOnlyFiltered = (page.blocks || []).filter((b) => {
-      if (b.type === 'button' || b.type === 'form') {
+      if (b.type === 'button' || b.type === 'hero-nav' || b.type === 'form') {
         notes.push(`Page ${pIdx + 1} : Bloc web "${b.id}" (${b.type}) exclu en mode brochure.`);
         return false;
       }
@@ -167,7 +168,7 @@ export function convertRichDocumentToBrochure(source: StoryMap): {
   if (numberedBindingsCount > 0) notes.push(`${numberedBindingsCount} liaison(s) synchronisée(s) avec les numéros de marqueurs cartographiques.`);
 
   const brochure: StoryMap = {
-    ...source, id: targetId, title: `${source.title} (Brochure A4)`,
+    ...source, id: targetId, title: `${source.title} (Brochure)`,
     mode: 'brochure', format: targetFormat, created: Date.now(), modified: Date.now(),
     maps: clonedMaps,
     pages: convertedPages,

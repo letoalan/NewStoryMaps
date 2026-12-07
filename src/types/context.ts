@@ -5,7 +5,7 @@
 import type { StoryMap } from './story';
 import type { Step } from './step';
 import type { ProjectBrand, ProjectMode } from './project';
-import type { PageFormat } from './grid';
+import type { PageFormat, PdfPageConfig } from './grid';
 
 import type { SharedThemeTokens, HeroConfig, RouteAnimationConfig } from './theme';
 import type { GraphicCharterDoc } from './graphicCharter';
@@ -16,6 +16,7 @@ export interface CreateStoryOptions {
   title?: string;
   mode?: ProjectMode;
   format?: PageFormat;
+  pdfPageConfig?: PdfPageConfig;
   brand?: ProjectBrand;
   themeTokens?: Partial<SharedThemeTokens>;
   hero?: HeroConfig;

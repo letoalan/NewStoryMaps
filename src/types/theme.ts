@@ -37,6 +37,7 @@ export interface HeroConfig {
   mediaUrl?: string;
   posterUrl?: string;
   logoUrl?: string;
+  logoCredit?: string;
   credit?: string;
   license?: string;
   alt?: string;
@@ -54,6 +55,11 @@ export interface HeroConfig {
   title?: string;
   subtitle?: string;
   showLogo?: boolean;
+  logoPlacement?: 'top-left' | 'top-center' | 'top-right' | 'center-left' | 'center' | 'center-right' | 'bottom-left' | 'bottom-center' | 'bottom-right' | 'custom';
+  logoPosXPct?: number;
+  logoPosYPct?: number;
+  logoSizePx?: number;
+  logoAutoCutout?: boolean;
   autoplay?: boolean;
   loop?: boolean;
   muted?: boolean;
@@ -162,4 +168,5 @@ export interface ResolvedVisualStyle {
   mapHighlightColor?: string;
   defaultVehicle?: VehicleType;
   logo?: string;
+  logoCredit?: string;
 }

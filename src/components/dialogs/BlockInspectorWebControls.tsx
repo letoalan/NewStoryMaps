@@ -21,22 +21,13 @@ export const BlockInspectorWebControls: React.FC<BlockInspectorWebControlsProps>
   const d = block.data || {};
   const patch = (p: Record<string, unknown>) => onUpdateData(block.id, p);
 
-  if (block.type === 'button') {
+  if (block.type === 'button' || block.type === 'hero-nav') {
     const trigger: ButtonTriggerType = (d.triggerType as ButtonTriggerType) || (d.url ? 'url' : 'map');
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '10px', background: 'var(--surface-2)', borderRadius: '8px', border: '1px solid var(--border)' }}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-          <div>
-            <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '3px' }}>Libellé du bouton</label>
-            <input type="text" className="input" style={{ width: '100%' }} value={String(d.label || d.text || '')} onChange={(e) => patch({ label: e.target.value })} />
-          </div>
-          <div>
-            <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '3px' }}>Déclencheur d’action</label>
-            <select className="input" style={{ width: '100%' }} value={trigger} onChange={(e) => patch({ triggerType: e.target.value as ButtonTriggerType })}>
-              <option value="map">Action sur une carte</option><option value="url">Lien web / Email / Appel</option>
-              <option value="page">Aller à une page</option><option value="prefill-form">Pré-remplir le formulaire</option>
-            </select>
-          </div>
+          <div><label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '3px' }}>Libellé du bouton</label><input type="text" className="input" style={{ width: '100%' }} value={String(d.label || d.text || '')} onChange={(e) => patch({ label: e.target.value })} /></div>
+          <div><label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '3px' }}>Déclencheur d’action</label><select className="input" style={{ width: '100%' }} value={trigger} onChange={(e) => patch({ triggerType: e.target.value as ButtonTriggerType })}><option value="map">Action sur une carte</option><option value="url">Lien web / Email / Appel</option><option value="page">Aller à une page</option><option value="prefill-form">Pré-remplir le formulaire</option></select></div>
         </div>
 
         {trigger === 'url' && (
@@ -52,9 +43,19 @@ export const BlockInspectorWebControls: React.FC<BlockInspectorWebControlsProps>
         )}
 
         {trigger === 'page' && (
-          <div>
-            <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '3px' }}>Numéro de page cible (1 = première page)</label>
-            <input type="number" className="input" min={1} max={50} value={Number(d.targetPageIndex ?? 0) + 1} onChange={(e) => patch({ targetPageIndex: Math.max(0, Number(e.target.value) - 1) })} />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+            <div>
+              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '3px' }}>Cible de navigation</label>
+              <select className="input" style={{ width: '100%' }} value={String(d.targetPageAction || 'exact')} onChange={(e) => patch({ targetPageAction: e.target.value })}>
+                <option value="exact">Numéro de page précis</option><option value="next">Page suivante</option><option value="prev">Page précédente</option>
+              </select>
+            </div>
+            {String(d.targetPageAction || 'exact') === 'exact' && (
+              <div>
+                <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '3px' }}>Numéro (1 = première)</label>
+                <input type="number" className="input" min={1} max={50} value={Number(d.targetPageIndex ?? 0) + 1} onChange={(e) => patch({ targetPageIndex: Math.max(0, Number(e.target.value) - 1) })} />
+              </div>
+            )}
           </div>
         )}
 
@@ -133,18 +134,8 @@ export const BlockInspectorWebControls: React.FC<BlockInspectorWebControlsProps>
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '10px', background: 'var(--surface-2)', borderRadius: '8px', border: '1px solid var(--border)' }}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-          <div>
-            <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '3px' }}>Modèle prédéfini</label>
-            <select className="input" style={{ width: '100%' }} value={String(d.preset || 'contact')} onChange={(e) => patch({ ...getDefaultFormBlockData(e.target.value as FormPresetId), endpointUrl: d.endpointUrl })}>
-              {Object.entries(FORM_PRESETS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-            </select>
-          </div>
-          <div>
-            <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '3px' }}>Mode de connexion web</label>
-            <select className="input" style={{ width: '100%' }} value={(d.submissionMode as FormSubmissionMode) || 'webhook'} onChange={(e) => patch({ submissionMode: e.target.value })}>
-              <option value="webhook">Webhook / API JSON (fetch)</option><option value="html-post">Formulaire HTML (POST)</option><option value="mailto">Courriel direct (mailto:)</option>
-            </select>
-          </div>
+          <div><label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '3px' }}>Modèle prédéfini</label><select className="input" style={{ width: '100%' }} value={String(d.preset || 'contact')} onChange={(e) => patch({ ...getDefaultFormBlockData(e.target.value as FormPresetId), endpointUrl: d.endpointUrl })}>{Object.entries(FORM_PRESETS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></div>
+          <div><label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '3px' }}>Mode de connexion web</label><select className="input" style={{ width: '100%' }} value={(d.submissionMode as FormSubmissionMode) || 'webhook'} onChange={(e) => patch({ submissionMode: e.target.value })}><option value="webhook">Webhook / API JSON (fetch)</option><option value="html-post">Formulaire HTML (POST)</option><option value="mailto">Courriel direct (mailto:)</option></select></div>
         </div>
         <div>
           <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '3px' }}>Adresse web cible (Endpoint URL / Webhook / mailto:)</label>

@@ -11,6 +11,7 @@ import { db } from '../core/db';
 import { createDefaultStory } from '../core/defaults';
 import { PAGE_STRUCTURAL_TEMPLATES } from '../core/layoutTemplates';
 import { getGridDimensions } from '../core/grid';
+import { resolveBrochureDimensions } from '../core/pdfPageFormats';
 import { createStoryFromCharter } from '../core/graphicCharter';
 import { useStoryShortcuts } from './useStoryShortcuts';
 import { performAddStep, performDeleteStep, performUpdateStep, performReorderSteps } from './stepOperations';
@@ -132,10 +133,15 @@ export const StoryProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const hF = created.themeTokens?.headingFont || created.brand?.fontTitle || 'Inter', bF = created.themeTokens?.bodyFont || created.brand?.fontBody || 'Inter';
         created.appearance = { ...created.appearance, accentColor: prim, headingFont: hF, bodyFont: bF, font: (bF as any) || 'Inter', panelBackground: created.themeTokens?.surfaceBackground || '#ffffff', textColor: created.themeTokens?.textColor || '#1a1816', routeColor: prim };
       }
-      const fmt: PageFormat = opts.format || 'a4-portrait';
+      const isBrochure = opts.mode === 'brochure';
+      const fmt: PageFormat = isBrochure ? (opts.pdfPageConfig?.orientation === 'landscape' || opts.format === 'a4-landscape' ? 'a4-landscape' : 'a4-portrait') : (opts.format || 'a4-portrait');
       created.format = fmt;
-      if (!opts.graphicCharter && (opts.mode === 'rich-document' || opts.mode === 'brochure')) {
-        const dims = getGridDimensions(fmt);
+      if (isBrochure) created.pdfPageConfig = opts.pdfPageConfig || { preset: 'a4', orientation: fmt === 'a4-landscape' ? 'landscape' : 'portrait', marginMm: 15 };
+      const dims = isBrochure ? resolveBrochureDimensions(created.pdfPageConfig, fmt) : getGridDimensions(fmt);
+      if (opts.graphicCharter && isBrochure && created.pages) {
+        created.pages = created.pages.map((p) => ({ ...p, layout: { ...p.layout, format: fmt, gridColumns: dims.cols, gridRows: dims.rows, marginMm: dims.marginMm } }));
+      }
+      if (!opts.graphicCharter && (opts.mode === 'rich-document' || isBrochure)) {
         const tpl = opts.templateId ? PAGE_STRUCTURAL_TEMPLATES.find((t) => t.id === opts.templateId) : undefined;
         const blocks = tpl ? tpl.slots.map((s, idx) => ({ id: `b-${idx + 1}`, type: (s.preferredTypes[0] || 'text') as any, x: s.x, y: s.y, w: s.w, h: s.h, data: s.preferredTypes[0] === 'title' ? { text: created.title, level: 1 } : { text: '' } })) : [
           { id: 'b1', type: 'title' as const, x: 0, y: 0, w: dims.cols, h: 1, data: { text: created.title, level: 1 } },
@@ -152,20 +158,9 @@ export const StoryProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const updateStory = (fields: Partial<StoryMap>) => { if (story) setStory({ ...story, ...fields, modified: Date.now() }); };
   const updateStep = (index: number, stepPatch: Partial<Step>) => { if (story) setStory(performUpdateStep(story, index, stepPatch)); };
-  const addStep = () => {
-    if (!story) return;
-    const { updatedStory, newIndex } = performAddStep(story);
-    setStory(updatedStory); setActiveStepIndex(newIndex);
-  };
-  const deleteStep = (index: number) => {
-    if (!story) return;
-    const { updatedStory, newIndex } = performDeleteStep(story, index, activeStepIndex);
-    setStory(updatedStory); setActiveStepIndex(newIndex);
-  };
-  const reorderSteps = (start: number, end: number) => {
-    if (!story) return;
-    setStory(performReorderSteps(story, start, end)); setActiveStepIndex(end);
-  };
+  const addStep = () => { if (!story) return; const { updatedStory, newIndex } = performAddStep(story); setStory(updatedStory); setActiveStepIndex(newIndex); };
+  const deleteStep = (index: number) => { if (!story) return; const { updatedStory, newIndex } = performDeleteStep(story, index, activeStepIndex); setStory(updatedStory); setActiveStepIndex(newIndex); };
+  const reorderSteps = (start: number, end: number) => { if (!story) return; setStory(performReorderSteps(story, start, end)); setActiveStepIndex(end); };
 
   return (
     <StoryContext.Provider

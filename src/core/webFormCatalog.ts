@@ -140,8 +140,9 @@ export function renderPublishedButtonBlockHTML(b: Block, effectiveAccent: string
     return `<div style="display:flex;align-items:center;justify-content:${justify};height:100%;width:100%;"><a href="${url}" target="${target}" rel="noopener noreferrer" class="doc-action-btn" style="${commonStyle}">${iconSpan}${labelSpan}</a></div>`;
   }
   if (triggerType === 'page') {
-    const pageIdx = clampInt(b.data.targetPageIndex, 0, 99, 0);
-    return `<div style="display:flex;align-items:center;justify-content:${justify};height:100%;width:100%;"><button type="button" class="doc-action-btn" data-action="goto-page" data-page-idx="${pageIdx}" style="${commonStyle}">${iconSpan}${labelSpan}</button></div>`;
+    const mode = b.data.targetPageAction as string | undefined;
+    const pageTarget = mode === 'next' ? 'next' : mode === 'prev' ? 'prev' : String(clampInt(b.data.targetPageIndex, 0, 99, 0));
+    return `<div style="display:flex;align-items:center;justify-content:${justify};height:100%;width:100%;"><button type="button" class="doc-action-btn" data-action="goto-page" data-page-idx="${pageTarget}" style="${commonStyle}">${iconSpan}${labelSpan}</button></div>`;
   }
   if (triggerType === 'prefill-form') {
     const prefill = escapeAttr((b.data.prefillValue as string) || btnLabel);

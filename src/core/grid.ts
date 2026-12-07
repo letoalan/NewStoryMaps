@@ -108,6 +108,22 @@ export function shrinkBlock(blocks: Block[], blockId: string): GridOperationResu
   return { success: true, blocks: blocks.map((b) => (b.id === blockId ? { ...b, w: bestW, h: bestH } : b)) };
 }
 
+export function shrinkBlockFromDirection(blocks: Block[], blockId: string, dir: 'right' | 'down' | 'left' | 'up'): GridOperationResult {
+  const t = blocks.find((b) => b.id === blockId);
+  if (!t) return { success: false, blocks, error: 'Bloc introuvable.' };
+  const isHoriz = dir === 'left' || dir === 'right';
+  if (isHoriz && t.w <= 1) return { success: false, blocks, error: 'Largeur minimale atteinte (1 colonne).' };
+  if (!isHoriz && t.h <= 1) return { success: false, blocks, error: 'Hauteur minimale atteinte (1 ligne).' };
+  for (const step of [1, 2]) {
+    const nw = isHoriz ? t.w - step : t.w, nh = isHoriz ? t.h : t.h - step;
+    if (nw >= 1 && nh >= 1 && (nw * nh === 1 || (nw * nh) % 2 === 0)) {
+      const nx = dir === 'right' ? t.x + step : t.x, ny = dir === 'down' ? t.y + step : t.y;
+      return { success: true, blocks: blocks.map((b) => (b.id === blockId ? { ...b, x: nx, y: ny, w: nw, h: nh } : b)) };
+    }
+  }
+  return { success: false, blocks, error: 'Réduction impossible dans cette direction.' };
+}
+
 export function findFirstFreeCell(blocks: Block[], cols: number, rows: number, w = 1, h = 1): BlockRect | null {
   for (let y = 0; y <= rows - h; y++) {
     for (let x = 0; x <= cols - w; x++) {

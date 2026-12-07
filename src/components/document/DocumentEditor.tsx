@@ -5,8 +5,10 @@
 import React, { useState } from 'react';
 import { useStory } from '../../context/StoryContext';
 import { PageGrid } from './PageGrid';
+import { BrochureFormatBar } from './BrochureFormatBar';
 import { PageFormat } from '../../types/grid';
 import { getGridDimensions, refitBlocksDetailed } from '../../core/grid';
+import { buildBrochurePdfStoryPatch } from '../../core/pdfPageFormats';
 import { PAGE_STRUCTURAL_TEMPLATES, previewStructuralTemplate } from '../../core/layoutTemplates';
 import { Page, Block, NarrativeBinding, ProjectMap } from '../../types/project';
 import { createDefaultProjectMap, validateNarrativeBindings } from '../../core/mapScene';
@@ -15,22 +17,23 @@ import { MapStudioModal } from '../dialogs/MapStudioModal';
 import { BindingPickerModal } from '../dialogs/BindingPickerModal';
 import { ShareModal } from '../dialogs/ShareModal';
 import { BrochureModal } from '../dialogs/BrochureModal';
+import { WebFinalizerModal } from '../dialogs/WebFinalizerModal';
 import { SettingsModal } from '../dialogs/SettingsModal';
-import { ArrowLeft, Save, Plus, Trash2, ChevronLeft, ChevronRight, FileText, Check, AlertCircle, Map, Play, Share2, Printer, Palette, LayoutTemplate, Undo2, Redo2 } from 'lucide-react';
+import { ArrowLeft, Save, Plus, Trash2, ChevronLeft, ChevronRight, FileText, Check, AlertCircle, Map, Play, Share2, Printer, Palette, LayoutTemplate, Undo2, Redo2, Globe } from 'lucide-react';
 
 export const DocumentEditor: React.FC<{ onBack: () => void; onPlay?: () => void }> = ({ onBack, onPlay }) => {
   const { story, updateStory, saveStatus, flushSave, undo, redo, canUndo, canRedo } = useStory();
   const [currentPageIndex, setCurrentPageIndex] = useState<number>(0);
-  const [isMapStudioOpen, setIsMapStudioOpen] = useState(false);
-  const [isShareOpen, setIsShareOpen] = useState(false);
-  const [isBrochureOpen, setIsBrochureOpen] = useState(false);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [pendingTemplateId, setPendingTemplateId] = useState<string | null>(null);
+  const [isMapStudioOpen, setIsMapStudioOpen] = useState(false), [isShareOpen, setIsShareOpen] = useState(false);
+  const [isBrochureOpen, setIsBrochureOpen] = useState(false), [isWebFinalizerOpen, setIsWebFinalizerOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false), [pendingTemplateId, setPendingTemplateId] = useState<string | null>(null);
   const [bindingBlock, setBindingBlock] = useState<Block | null>(null);
+  const [previewWidth, setPreviewWidth] = useState<number | undefined>(undefined);
 
   if (!story) return null;
 
-  const maps: ProjectMap[] = story.maps && story.maps.length > 0 ? story.maps : [createDefaultProjectMap()];
+  const tok = extractProjectThemeTokens(story), isDark = isDarkColor(tok.pageBackground);
+  const maps: ProjectMap[] = story.maps && story.maps.length > 0 ? story.maps : [createDefaultProjectMap(undefined, undefined, tok.primaryColor)];
   const pages: Page[] = story.pages && story.pages.length > 0 ? story.pages : [{
     id: 'page-1', title: 'Page 1',
     layout: { format: story.format || 'a4-portrait', gridColumns: 6, gridRows: 8, marginMm: 15 },
@@ -42,28 +45,19 @@ export const DocumentEditor: React.FC<{ onBack: () => void; onPlay?: () => void 
   const currentFormat: PageFormat = currentPage.layout.format || story.format || 'a4-portrait';
   const activePreview = pendingTemplateId ? previewStructuralTemplate(currentPage, pendingTemplateId, currentFormat) : null;
   const displayedPage = activePreview ? activePreview.previewPage : currentPage;
-
-  const handleUpdateCurrentBlocks = (newBlocks: Block[]) => {
-    setPendingTemplateId(null);
-    updateStory({ pages: pages.map((p, idx) => (idx === safeIndex ? { ...p, blocks: newBlocks } : p)) });
-  };
+  const handleUpdateCurrentBlocks = (newBlocks: Block[]) => { setPendingTemplateId(null); updateStory({ pages: pages.map((p, idx) => (idx === safeIndex ? { ...p, blocks: newBlocks } : p)) }); };
 
   const applyPendingTemplate = () => {
     if (!activePreview) return;
     const dims = getGridDimensions(currentFormat);
     let overflow = [...activePreview.overflowBlocks];
     const updated = pages.map((p, idx) => (idx === safeIndex ? activePreview.previewPage : p));
-    const spillPages: Page[] = [];
-    let sIdx = 1;
+    const spillPages: Page[] = []; let sIdx = 1;
     while (overflow.length > 0) {
       const r = refitBlocksDetailed(overflow, dims.cols, dims.rows);
       if (r.placed.length === 0) break;
-      spillPages.push({
-        id: `page-${Date.now()}-tpl-${sIdx}`, title: `Page ${pages.length + sIdx} (Suite modèle)`,
-        layout: { format: currentFormat, gridColumns: dims.cols, gridRows: dims.rows, marginMm: dims.marginMm }, blocks: r.placed,
-      });
-      overflow = r.unplaced;
-      sIdx++;
+      spillPages.push({ id: `page-${Date.now()}-tpl-${sIdx}`, title: `Page ${pages.length + sIdx} (Suite modèle)`, layout: { format: currentFormat, gridColumns: dims.cols, gridRows: dims.rows, marginMm: dims.marginMm }, blocks: r.placed });
+      overflow = r.unplaced; sIdx++;
     }
     setPendingTemplateId(null);
     updateStory({ pages: [...updated, ...spillPages] });
@@ -72,11 +66,10 @@ export const DocumentEditor: React.FC<{ onBack: () => void; onPlay?: () => void 
   const handleFormatChange = (fmt: PageFormat) => {
     const dims = getGridDimensions(fmt);
     let overflowBlocks: Block[] = [];
-    const updated = pages.map((p, idx) => {
-      if (idx !== safeIndex) return p;
+    const updated = pages.map((p) => {
       const res = refitBlocksDetailed(p.blocks || [], dims.cols, dims.rows);
-      if (res.unplaced.length > 0) overflowBlocks = res.unplaced;
-      return { ...p, layout: { ...p.layout, format: fmt }, blocks: res.placed };
+      if (res.unplaced.length > 0) overflowBlocks = overflowBlocks.concat(res.unplaced);
+      return { ...p, layout: { ...p.layout, format: fmt, gridColumns: dims.cols, gridRows: dims.rows, marginMm: dims.marginMm }, blocks: res.placed };
     });
     const spillPages: Page[] = [];
     let spillIdx = 1;
@@ -94,9 +87,10 @@ export const DocumentEditor: React.FC<{ onBack: () => void; onPlay?: () => void 
   };
 
   const handleAddPage = () => {
+    const dims = getGridDimensions(currentFormat);
     const newPage: Page = {
       id: `page-${Date.now()}`, title: `Page ${pages.length + 1}`,
-      layout: { format: currentFormat, gridColumns: 6, gridRows: 8, marginMm: 15 }, blocks: [],
+      layout: { format: currentFormat, gridColumns: dims.cols, gridRows: dims.rows, marginMm: dims.marginMm }, blocks: [],
     };
     updateStory({ pages: [...pages, newPage] });
     setCurrentPageIndex(pages.length);
@@ -107,11 +101,9 @@ export const DocumentEditor: React.FC<{ onBack: () => void; onPlay?: () => void 
     updateStory({ pages: pages.filter((_, idx) => idx !== safeIndex) });
     setCurrentPageIndex(Math.max(0, safeIndex - 1));
   };
-
   const handleSaveBinding = (blockId: string, binding?: NarrativeBinding) => {
     updateStory({ pages: pages.map((page) => ({ ...page, blocks: page.blocks.map((b) => (b.id === blockId ? { ...b, binding } : b)) })) });
   };
-
   const handleUpdateMaps = (updatedMaps: ProjectMap[]) => {
     const validation = validateNarrativeBindings(pages, updatedMaps);
     updateStory({ maps: updatedMaps, pages: validation.cleanPages });
@@ -122,7 +114,6 @@ export const DocumentEditor: React.FC<{ onBack: () => void; onPlay?: () => void 
     if (displayedPage.hero?.enabled) updateStory({ pages: pages.map((p, idx) => (idx === safeIndex ? { ...p, hero: { ...p.hero!, ...patch } } : p)) });
     else if (story.hero) updateStory({ hero: { ...story.hero, ...patch } });
   };
-  const tok = extractProjectThemeTokens(story), isDark = isDarkColor(tok.pageBackground);
   const handleCornerStyleChange = (cornerStyle: 'rounded' | 'square') => updateStory({ themeTokens: { ...DEFAULT_THEME_TOKENS, ...tok, radiusPx: cornerStyle === 'square' ? 0 : 8 } });
 
   return (
@@ -132,13 +123,14 @@ export const DocumentEditor: React.FC<{ onBack: () => void; onPlay?: () => void 
           <button className="btn btn-ghost" onClick={async () => { await flushSave(); onBack(); }} title="Retour"><ArrowLeft size={16} /> <span>Retour</span></button>
           <FileText size={18} color="var(--accent)" />
           <input type="text" value={story.title} onChange={(e) => updateStory({ title: e.target.value })} style={{ fontWeight: 600, fontSize: '15px', border: 'none', background: 'transparent', outline: 'none' }} />
-          <span className="badge badge-accent" style={{ fontSize: '11px' }}>{story.mode === 'brochure' ? 'Brochure A4' : 'Document'}</span>
+          <span className="badge badge-accent" style={{ fontSize: '11px', whiteSpace: 'nowrap', background: tok.primaryColor, color: isDarkColor(tok.primaryColor) ? '#fff' : '#0f172a' }}>{story.mode === 'brochure' ? 'Brochure' : 'Page Web'}</span>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', background: 'var(--surface-3)', borderRadius: 'var(--r)', padding: '2px 6px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0, background: 'var(--surface-3)', borderRadius: 'var(--r)', padding: '2px 6px' }}>
             <button className="btn btn-ghost btn-icon" disabled={safeIndex <= 0} onClick={() => setCurrentPageIndex((p) => Math.max(0, p - 1))}><ChevronLeft size={16} /></button>
-            <span style={{ fontSize: '12px', fontWeight: 600, padding: '0 6px' }}>Page {safeIndex + 1} / {pages.length}</span>
+            <span style={{ fontSize: '12px', fontWeight: 600, padding: '0 6px', whiteSpace: 'nowrap' }}>Page {safeIndex + 1} / {pages.length}</span>
+            <input type="text" aria-label="Titre de la page" value={displayedPage.title || ''} placeholder={`Page ${safeIndex + 1}`} onChange={(e) => updateStory({ pages: pages.map((p, i) => (i === safeIndex ? { ...p, title: e.target.value } : p)) })} style={{ width: '92px', fontSize: '11px', background: 'transparent', border: 'none', borderBottom: '1px dashed var(--border)', outline: 'none', color: 'inherit', padding: '1px 4px' }} title="Titre de la page (sommaire & menu Page 0)" />
             <button className="btn btn-ghost btn-icon" disabled={safeIndex >= pages.length - 1} onClick={() => setCurrentPageIndex((p) => Math.min(pages.length - 1, p + 1))}><ChevronRight size={16} /></button>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', background: 'var(--surface-3)', borderRadius: 'var(--r)', padding: '2px 4px', gap: '2px' }}>
@@ -147,9 +139,12 @@ export const DocumentEditor: React.FC<{ onBack: () => void; onPlay?: () => void 
           </div>
           <button className="btn btn-ghost" onClick={handleAddPage}><Plus size={14} /> <span>Page</span></button>
           {pages.length > 1 && <button className="btn btn-ghost btn-danger" onClick={handleDeletePage}><Trash2 size={14} /></button>}
-          <select className="input" value={currentFormat} onChange={(e) => handleFormatChange(e.target.value as PageFormat)} style={{ height: '30px', fontSize: '12px', padding: '0 6px' }}>
-            <option value="a4-portrait">A4 Portrait</option><option value="a4-landscape">A4 Paysage</option><option value="screen-16-9">Écran 16:9</option><option value="responsive">Responsive</option>
-          </select>
+          {story.mode === 'brochure' ? (
+            <BrochureFormatBar pdfConfig={story.pdfPageConfig || { preset: 'a4', orientation: currentFormat === 'a4-landscape' ? 'landscape' : 'portrait', marginMm: displayedPage.layout.marginMm ?? 15 }} onChange={(next) => updateStory(buildBrochurePdfStoryPatch(pages, next))} />
+          ) : (<>
+            <select className="input" value={currentFormat} onChange={(e) => handleFormatChange(e.target.value as PageFormat)} style={{ height: '30px', fontSize: '12px', padding: '0 6px' }}><option value="responsive">Responsive</option><option value="screen-16-9">Écran 16:9</option><option value="a4-portrait">A4 Portrait</option><option value="a4-landscape">A4 Paysage</option></select>
+            {currentFormat === 'responsive' && <select className="input" aria-label="Largeur d'aperçu" value={previewWidth ?? ''} onChange={(e) => setPreviewWidth(e.target.value ? Number(e.target.value) : undefined)} style={{ height: '30px', fontSize: '12px', padding: '0 6px' }}><option value="">Écran large (100%)</option><option value="768">Tablette (768px)</option><option value="390">Mobile (390px)</option></select>}
+          </>)}
           <select className="input" value={pendingTemplateId || ''} onChange={(e) => setPendingTemplateId(e.target.value || null)} title="Prévisualiser un modèle de structure" style={{ height: '30px', fontSize: '12px', padding: '0 6px' }}>
             <option value="">Structure libre</option>{PAGE_STRUCTURAL_TEMPLATES.map((t) => <option key={t.id} value={t.id}>Modèle : {t.label}</option>)}
           </select>
@@ -159,7 +154,10 @@ export const DocumentEditor: React.FC<{ onBack: () => void; onPlay?: () => void 
           <button className="btn btn-ghost" onClick={() => setIsSettingsOpen(true)} title="Charte, Hero et Véhicules"><Palette size={14} color="var(--accent)" /> <span>Thème</span></button>
           <button className="btn btn-ghost" onClick={() => setIsMapStudioOpen(true)} title="Gérer les scènes cartographiques"><Map size={14} color="var(--accent)" /> <span>Cartes ({maps.length})</span></button>
           {onPlay && <button className="btn btn-ghost" onClick={onPlay} title="Lire / Présenter"><Play size={14} color="var(--accent)" /> <span>Lire</span></button>}
-          <button className="btn btn-ghost" onClick={() => setIsBrochureOpen(true)} title="Brochure A4 / PDF"><Printer size={14} color="var(--accent)" /> <span>PDF</span></button>
+          {story.mode !== 'brochure' && (
+            <button className="btn btn-ghost" onClick={() => setIsWebFinalizerOpen(true)} title="Amélioration & finalisation Page Web"><Globe size={14} color="#7e22ce" /> <span>Finaliser Web</span></button>
+          )}
+          <button className="btn btn-ghost" onClick={() => setIsBrochureOpen(true)} title={story.mode === 'brochure' ? 'Amélioration & finalisation Brochure PDF' : 'Convertir en Brochure PDF'}><Printer size={14} color="#b45309" /> <span>{story.mode === 'brochure' ? 'Finaliser PDF' : 'Brochure PDF'}</span></button>
           <button className="btn btn-ghost" onClick={() => setIsShareOpen(true)} title="Partager"><Share2 size={14} /></button>
         </div>
 
@@ -181,13 +179,11 @@ export const DocumentEditor: React.FC<{ onBack: () => void; onPlay?: () => void 
       )}
 
       <main style={{ flex: 1, overflow: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '28px 16px', background: isDark ? '#0b0f19' : undefined }}>
-        <PageGrid format={currentFormat} blocks={displayedPage.blocks || []} onChangeBlocks={handleUpdateCurrentBlocks} onOpenBinding={(b) => setBindingBlock(b)} story={story} page={displayedPage} hero={activeHero} onUpdateHero={handleUpdateHero} mode={story.mode} outputProfile="editor" />
+        <PageGrid format={currentFormat} blocks={displayedPage.blocks || []} onChangeBlocks={handleUpdateCurrentBlocks} onOpenBinding={(b) => setBindingBlock(b)} story={story} page={displayedPage} hero={activeHero} onUpdateHero={handleUpdateHero} mode={story.mode} outputProfile="editor" viewportWidthPx={previewWidth} />
       </main>
 
-      <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
-      <MapStudioModal isOpen={isMapStudioOpen} maps={maps} onClose={() => setIsMapStudioOpen(false)} onUpdateMaps={handleUpdateMaps} />
-      <BindingPickerModal isOpen={!!bindingBlock} block={bindingBlock} maps={maps} onClose={() => setBindingBlock(null)} onSaveBinding={handleSaveBinding} />
-      <BrochureModal isOpen={isBrochureOpen} onClose={() => setIsBrochureOpen(false)} /><ShareModal isOpen={isShareOpen} onClose={() => setIsShareOpen(false)} />
+      <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} /><MapStudioModal isOpen={isMapStudioOpen} maps={maps} onClose={() => setIsMapStudioOpen(false)} onUpdateMaps={handleUpdateMaps} /><BindingPickerModal isOpen={!!bindingBlock} block={bindingBlock} maps={maps} onClose={() => setBindingBlock(null)} onSaveBinding={handleSaveBinding} />
+      <BrochureModal isOpen={isBrochureOpen} onClose={() => setIsBrochureOpen(false)} /><WebFinalizerModal isOpen={isWebFinalizerOpen} onClose={() => setIsWebFinalizerOpen(false)} /><ShareModal isOpen={isShareOpen} onClose={() => setIsShareOpen(false)} />
     </div>
   );
 };

@@ -11,14 +11,17 @@ import {
   getAvailableCatalogItems,
   computeFloatingPalettePosition,
   FloatingPalettePlacement,
+  BlockCatalogItem,
 } from '../../core/blockCatalog';
-import { Type, Heading, Quote, Image, Layers, Table, Map, BookOpen, Bookmark, Compass, ClipboardList, X, LucideIcon } from 'lucide-react';
+import { Type, Heading, Quote, Image, Layers, Table, Map, BookOpen, Bookmark, Compass, Navigation, ClipboardList, X, LucideIcon } from 'lucide-react';
 
 export interface EmptyCellMenuProps {
   x: number;
   y: number;
   anchorEl?: HTMLElement | null;
   mode?: ProjectMode;
+  customItems?: BlockCatalogItem[];
+  disabledTypes?: Partial<Record<BlockType, string>>;
   title?: string;
   titleLabel?: string;
   onSelectType: (type: BlockType) => void;
@@ -28,15 +31,15 @@ export interface EmptyCellMenuProps {
 const ICONS_BY_TYPE: Record<BlockType, LucideIcon> = {
   title: Heading, text: Type, callout: Quote, image: Image,
   gallery: Layers, map: Map, table: Table, legend: BookOpen, source: Bookmark,
-  button: Compass, form: ClipboardList,
+  button: Compass, 'hero-nav': Navigation, form: ClipboardList,
 };
 
 export const EmptyCellMenu: React.FC<EmptyCellMenuProps> = ({
-  x, y, anchorEl, mode: propMode, title, titleLabel, onSelectType, onClose,
+  x, y, anchorEl, mode: propMode, customItems, disabledTypes, title, titleLabel, onSelectType, onClose,
 }) => {
   const { story } = useStory();
   const effectiveMode = propMode || story?.mode || 'rich-document';
-  const items = getAvailableCatalogItems(effectiveMode);
+  const items = customItems || getAvailableCatalogItems(effectiveMode);
   const headingText = title || titleLabel || `Insérer un bloc · Cellule (${x + 1}, ${y + 1})`;
   const menuRef = useRef<HTMLDivElement>(null);
   const btnRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -140,17 +143,19 @@ export const EmptyCellMenu: React.FC<EmptyCellMenuProps> = ({
                   {catItems.map((item) => {
                     const Icon = ICONS_BY_TYPE[item.type] || Type;
                     const idx = flatIdx++;
+                    const disabledReason = disabledTypes?.[item.type];
                     return (
                       <button
                         key={item.type} ref={(el) => { btnRefs.current[idx] = el; }} type="button" className="btn btn-ghost"
-                        aria-label={`${item.label} — ${item.description}`}
-                        style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', width: '100%', padding: '8px 10px', height: 'auto', textAlign: 'left', whiteSpace: 'normal', border: '1px solid var(--border, #e2e8f0)', borderRadius: '8px', background: 'var(--surface, #fff)' }}
-                        onClick={() => onSelectType(item.type)}
+                        disabled={Boolean(disabledReason)} title={disabledReason || item.description}
+                        aria-label={`${item.label} — ${disabledReason || item.description}`}
+                        style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', width: '100%', padding: '8px 10px', height: 'auto', textAlign: 'left', whiteSpace: 'normal', border: '1px solid var(--border, #e2e8f0)', borderRadius: '8px', background: disabledReason ? 'var(--surface-2, #f1f5f9)' : 'var(--surface, #fff)', opacity: disabledReason ? 0.44 : 1, filter: disabledReason ? 'grayscale(100%)' : 'none', cursor: disabledReason ? 'not-allowed' : 'pointer' }}
+                        onClick={() => { if (!disabledReason) onSelectType(item.type); }}
                       >
-                        <Icon size={16} color="var(--accent, #0b7fb0)" style={{ flexShrink: 0, marginTop: '2px' }} />
+                        <Icon size={16} color={disabledReason ? 'var(--text-3, #64748b)' : 'var(--accent, #0b7fb0)'} style={{ flexShrink: 0, marginTop: '2px' }} />
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '1px', minWidth: 0, flex: 1 }}>
                           <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text, #0f172a)' }}>{item.label}</span>
-                          <span style={{ fontSize: '10px', color: 'var(--text-3, #64748b)', lineHeight: 1.25 }}>{item.description}</span>
+                          <span style={{ fontSize: '10px', color: 'var(--text-3, #64748b)', lineHeight: 1.25 }}>{disabledReason || item.description}</span>
                         </div>
                       </button>
                     );
