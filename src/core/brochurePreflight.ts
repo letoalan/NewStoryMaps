@@ -82,7 +82,7 @@ export function runBrochurePreflight(story: StoryMap): BrochurePreflightReport {
       }
       if (b.type === 'map') {
         mapCount++;
-        const targetMapId = (b.binding?.mapId || b.data?.mapId) as string | undefined;
+        const targetMapId = (b.data?.mapId || b.binding?.mapId) as string | undefined;
         const mapScene = targetMapId ? maps.find((m) => m.id === targetMapId) : maps[0];
         if (!mapScene) {
           issues.push({

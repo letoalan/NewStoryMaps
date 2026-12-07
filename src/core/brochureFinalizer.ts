@@ -138,7 +138,7 @@ export async function applyBrochurePdfImprovements(
         nb = { ...nb, type: 'image', data: { ...nb.data, isContactSheet: true, contactSheetItems: raw, url: raw[0]?.url || '' } };
       }
       if (nb.type === 'map' && !String(nb.data.caption || nb.data.attribution || '').trim()) {
-        const sc = maps.find((m) => m.id === (nb.binding?.mapId || nb.data.mapId)) || maps[0];
+        const sc = maps.find((m) => m.id === (nb.data.mapId || nb.binding?.mapId)) || maps[0];
         const st = String(sc?.mapStyle || '').toLowerCase();
         nb.data.caption = st.includes('esri') || st.includes('satellite') ? '© Esri, Earthstar Geographics' : st.includes('ofm') || st.includes('openfreemap') ? '© OpenFreeMap · © OpenStreetMap' : '© OpenStreetMap · © CARTO';
         fixedCredits++;

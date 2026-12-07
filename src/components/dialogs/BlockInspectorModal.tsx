@@ -6,6 +6,7 @@ import React, { useState } from 'react';
 import { Block, BlockType, ProjectMode } from '../../types/project';
 import { BlockVisualOverride, BlockStyleMode } from '../../types/theme';
 import { getAvailableCatalogItems, BlockCatalogItem } from '../../core/blockCatalog';
+import { useStory } from '../../context/StoryContext';
 import { BlockInspectorWebControls } from './BlockInspectorWebControls';
 import { WysiwygText } from '../document/WysiwygText';
 import { X, Sliders, RotateCcw, Check, Link2 } from 'lucide-react';
@@ -21,6 +22,7 @@ export interface BlockInspectorModalProps {
 const BlockInspectorContent: React.FC<Omit<BlockInspectorModalProps, 'isOpen' | 'block'> & { block: Block }> = ({
   block, mode, customItems, disabledTypes, initialTab, onUpdateData, onChangeType, onUpdateStyle, onResetBlock, onOpenBinding, onClose,
 }) => {
+  const { story } = useStory();
   const [tab, setTab] = useState<'content' | 'style'>(initialTab === 'style' ? 'style' : 'content');
   const catalog = customItems || getAvailableCatalogItems(mode);
   const ov: BlockVisualOverride = block.styleOverride || { styleMode: 'inherit' };
@@ -79,14 +81,11 @@ const BlockInspectorContent: React.FC<Omit<BlockInspectorModalProps, 'isOpen' | 
 
               {block.type === 'map' && (
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                  <div>
-                    <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Titre de la carte</label>
-                    <input type="text" className="input" style={{ width: '100%' }} value={String(block.data.title || '')} onChange={(e) => onUpdateData(block.id, { title: e.target.value })} />
-                  </div>
-                  <div>
-                    <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Crédits / Attributions</label>
-                    <input type="text" className="input" style={{ width: '100%' }} value={String(block.data.caption || '')} onChange={(e) => onUpdateData(block.id, { caption: e.target.value })} />
-                  </div>
+                  {story?.maps && story.maps.length > 0 && (
+                    <div style={{ gridColumn: '1 / -1' }}><label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Scène cartographique affichée</label><select className="input" style={{ width: '100%' }} value={String(block.data.mapId || block.binding?.mapId || story.maps[0]?.id || '')} onChange={(e) => onUpdateData(block.id, { mapId: e.target.value })}>{story.maps.map((m, i) => <option key={m.id} value={m.id}>{m.name || `Carte ${i + 1}`}</option>)}</select></div>
+                  )}
+                  <div><label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Titre de la carte</label><input type="text" className="input" style={{ width: '100%' }} value={String(block.data.title || '')} onChange={(e) => onUpdateData(block.id, { title: e.target.value })} /></div>
+                  <div><label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Crédits / Attributions</label><input type="text" className="input" style={{ width: '100%' }} value={String(block.data.caption || '')} onChange={(e) => onUpdateData(block.id, { caption: e.target.value })} /></div>
                 </div>
               )}
 

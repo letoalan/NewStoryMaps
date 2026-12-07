@@ -7,6 +7,7 @@ import { createNewStory } from '../src/core/defaults.ts';
 import { isCellAttachedBelowHero, getDisabledTypesForCell, collectAttachedHeroNavBlocks, resolveHeroNavLabel } from '../src/core/heroNavBlocks.ts';
 import { convertBlockTypePreservingContent, getAvailableCatalogItems } from '../src/core/blockCatalog.ts';
 import { generateDocumentHTML } from '../src/core/publishDocument.ts';
+import { generateBrochurePrintHTML } from '../src/core/publishBrochure.ts';
 import { extractStoryFromHTML } from '../src/core/publish.ts';
 import { isBlockAllowedInBrochure, convertRichDocumentToBrochure } from '../src/core/brochure.ts';
 
@@ -81,8 +82,25 @@ doc.documentNavigation = { mode: 'hero-menu-slides' };
 const page0Html = generateDocumentHTML(doc);
 assert.ok(page0Html.includes('id="hero-page-0"') && page0Html.includes('class="hero-integrated-nav"'), 'Intégration directe dans le Hero Page 0');
 
-// Exclusion propre en Brochure PDF
+// Exclusion propre en Brochure PDF + sélection multi-cartes (data.mapId & rétrocompatibilité binding.mapId)
 const brochureRes = convertRichDocumentToBrochure(doc);
 assert.equal(brochureRes.brochure.pages?.[0]?.blocks?.some((b) => b.type === 'hero-nav'), false, 'Exclus proprement en conversion Brochure PDF');
+
+const multiMapDoc = createNewStory('Multi Cartes');
+multiMapDoc.mode = 'rich-document'; multiMapDoc.format = 'responsive';
+multiMapDoc.maps = [
+  { id: 'map-1', name: 'Carte 1', mapStyle: 'positron', view: { center: [2.35, 48.85], zoom: 11 }, layers: [] },
+  { id: 'map-2', name: 'Carte 2', mapStyle: 'voyager', view: { center: [4.83, 45.76], zoom: 12 }, layers: [] },
+];
+multiMapDoc.pages = [{ id: 'p1', title: 'P1', layout: { format: 'responsive', gridColumns: 4, gridRows: 8 }, blocks: [
+  { id: 'm1', type: 'map', x: 0, y: 0, w: 2, h: 2, data: { title: 'Par défaut (rétrocompat)' } },
+  { id: 'm2', type: 'map', x: 2, y: 0, w: 2, h: 2, data: { title: 'Choix explicite', mapId: 'map-2' }, binding: { mapId: 'map-1', action: 'overview' } },
+  { id: 'm3', type: 'map', x: 0, y: 2, w: 2, h: 2, data: { title: 'Ancien binding seul' }, binding: { mapId: 'map-2', action: 'overview' } },
+] }];
+const mmWeb = generateDocumentHTML(multiMapDoc);
+assert.ok(mmWeb.includes('id="doc-map-m2" data-map-id="map-2"'), 'data.mapId prioritaire sur la 2e carte en Page Web');
+assert.ok(mmWeb.includes('id="doc-map-m3" data-map-id="map-2"'), 'Rétrocompatibilité binding.mapId seul préservée');
+const mmPdf = generateBrochurePrintHTML({ ...multiMapDoc, mode: 'brochure', format: 'a4-portrait' });
+assert.ok(mmPdf.includes('id="doc-map-m2" data-map-id="map-2"') && mmPdf.includes('id="doc-map-m3" data-map-id="map-2"'), 'Sélection multi-cartes identique en Brochure PDF');
 
 console.log('✅ TOUTES LES VÉRIFICATIONS BOUTONS DE NAVIGATION DU HERO SONT VALIDÉES !');

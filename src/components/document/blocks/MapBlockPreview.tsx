@@ -39,7 +39,7 @@ export const MapBlockPreview: React.FC<MapBlockPreviewProps> = ({ block, onChang
 
   const charterPrim = visualStyle?.primaryColor || '#0b7fb0';
   const maps: ProjectMap[] = story?.maps && story.maps.length > 0 ? story.maps : [createDefaultProjectMap(undefined, undefined, charterPrim)];
-  const requestedMapId = (binding?.mapId || block.data.mapId) as string | undefined;
+  const requestedMapId = (block.data.mapId || binding?.mapId) as string | undefined;
   const isMapMissing = !!requestedMapId && !maps.some((m) => m.id === requestedMapId);
   const targetMap: ProjectMap = (!isMapMissing && requestedMapId ? maps.find((m) => m.id === requestedMapId) : maps[0]) || maps[0];
   const isDark = isDarkColor(visualStyle?.surfaceBackground || visualStyle?.pageBackground);
@@ -168,10 +168,19 @@ export const MapBlockPreview: React.FC<MapBlockPreviewProps> = ({ block, onChang
       </div>
 
       {isEditable && (
-        <div style={{ padding: '4px 6px', background: isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(15, 23, 42, 0.08)', borderTop: `1px solid ${visualStyle?.borderColor || 'rgba(148, 163, 184, 0.25)'}`, display: 'flex', gap: '6px' }}>
+        <div style={{ padding: '4px 6px', background: isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(15, 23, 42, 0.08)', borderTop: `1px solid ${visualStyle?.borderColor || 'rgba(148, 163, 184, 0.25)'}`, display: 'flex', gap: '6px', alignItems: 'center' }} onClick={(e) => e.stopPropagation()}>
+          {maps.length > 1 && (
+            <select
+              aria-label="Choisir la carte affichée" value={targetMap.id} onChange={(e) => onChange({ mapId: e.target.value })}
+              style={{ maxWidth: '34%', fontSize: '11px', height: '22px', background: isDark ? 'rgba(15,23,42,0.85)' : 'rgba(255,255,255,0.85)', color: visualStyle?.textColor || 'inherit', border: `1px solid ${visualStyle?.borderColor || 'rgba(148,163,184,0.45)'}`, borderRadius: '4px', padding: '0 4px', outline: 'none', fontWeight: 600 }}
+              title="Scène cartographique affichée dans ce bloc"
+            >
+              {maps.map((m, idx) => <option key={m.id} value={m.id}>{m.name || `Carte ${idx + 1}`}</option>)}
+            </select>
+          )}
           <input
             type="text" value={mapTitle} placeholder="Titre de la carte…" onChange={(e) => onChange({ title: e.target.value })}
-            style={{ width: '45%', fontSize: '11px', height: '22px', background: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.2)', color: visualStyle?.textColor || 'inherit', border: `1px solid ${visualStyle?.borderColor || 'rgba(148,163,184,0.35)'}`, borderRadius: '4px', padding: '0 6px', outline: 'none' }}
+            style={{ width: maps.length > 1 ? '32%' : '45%', fontSize: '11px', height: '22px', background: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.2)', color: visualStyle?.textColor || 'inherit', border: `1px solid ${visualStyle?.borderColor || 'rgba(148,163,184,0.35)'}`, borderRadius: '4px', padding: '0 6px', outline: 'none' }}
           />
           <input
             type="text" value={caption} placeholder="Légende / crédit cartographique…" onChange={(e) => onChange({ caption: e.target.value })}
