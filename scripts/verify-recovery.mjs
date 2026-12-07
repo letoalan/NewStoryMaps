@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { recoverStoryFromRawText } from '../src/core/storyRecovery.ts';
+import { movePage, duplicatePage, deletePageAt } from '../src/core/pageOperations.ts';
 import { parseStoryJSON } from '../src/core/io.ts';
 import { generateDocumentHTML } from '../src/core/publishDocument.ts';
 
@@ -60,6 +61,29 @@ if (fs.existsSync('vivez-noel-a-la-scandinavie.storymap.json')) {
   assert.ok(raw.length < 20_000_000, 'Taille nettement inférieure aux 42,3 Mo initiaux');
   const html = generateDocumentHTML(parsed);
   assert.ok(html.includes('Vivez Noël a la Scandinavie'));
+}
+
+// 4. Opérations sur les pages (réordonner, dupliquer, supprimer) + réindexation des boutons
+{
+  const pages = [
+    { id: 'p0', title: 'Accueil', layout: { format: 'responsive', gridColumns: 4, gridRows: 8 }, blocks: [{ id: 'hn1', type: 'hero-nav', x: 0, y: 1, w: 1, h: 1, data: { label: 'Contact', triggerType: 'page', targetPageIndex: 2 } }] },
+    { id: 'p1', title: 'Carte', layout: { format: 'responsive', gridColumns: 4, gridRows: 8 }, blocks: [] },
+    { id: 'p2', title: 'Contact', layout: { format: 'responsive', gridColumns: 4, gridRows: 8 }, blocks: [] },
+  ];
+  const moved = movePage(pages, 2, 1);
+  assert.deepEqual(moved.pages.map((p) => p.title), ['Accueil', 'Contact', 'Carte']);
+  assert.equal(moved.pages[0].blocks[0].data.targetPageIndex, 1, 'Cible bouton suivie après déplacement de page');
+
+  const dup = duplicatePage(moved.pages, 0);
+  assert.equal(dup.pages.length, 4);
+  assert.equal(dup.pages[1].title, 'Accueil (copie)');
+  assert.notEqual(dup.pages[1].id, dup.pages[0].id);
+  assert.notEqual(dup.pages[1].blocks[0].id, dup.pages[0].blocks[0].id);
+  assert.equal(dup.pages[0].blocks[0].data.targetPageIndex, 2, 'Cible bouton décalée après duplication avant la cible');
+
+  const del = deletePageAt(dup.pages, 1);
+  assert.equal(del.pages.length, 3);
+  assert.equal(del.pages[0].blocks[0].data.targetPageIndex, 1, 'Cible bouton réajustée après suppression');
 }
 
 console.log('✅ TOUTES LES VÉRIFICATIONS DE RÉCUPÉRATION SONT VALIDÉES !');
