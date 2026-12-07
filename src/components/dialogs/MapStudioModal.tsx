@@ -9,6 +9,8 @@ import { ProjectMap, MapFeature } from '../../types/project';
 import { createDefaultProjectMap, addFeatureToLayer } from '../../core/mapScene';
 import { renderSceneLayersOnMap } from '../../core/mapSceneRender';
 import { MAP_STYLES, resolveMapStyle, getMapStyleId } from '../../types/map';
+import type { GeoSearchResult } from '../../core/geocoder';
+import { GeocoderSearch } from '../editor/GeocoderSearch';
 import { X, Map, Plus, Check, Camera, Crosshair, RotateCcw } from 'lucide-react';
 import { MapStudioLayers } from './MapStudioLayers';
 
@@ -95,6 +97,13 @@ const MapStudioModalContent: React.FC<Omit<MapStudioModalProps, 'isOpen'>> = ({ 
     }
   }, [cursorPos, newFeatureType]);
 
+  const handleSelectPlace = (r: GeoSearchResult) => {
+    const pt: [number, number] = [Number(r.lng.toFixed(5)), Number(r.lat.toFixed(5))];
+    setCursorPos(pt);
+    if (!newFeatureName.trim() && r.name) setNewFeatureName(r.name);
+    mapRef.current?.flyTo({ center: pt, zoom: Math.max(mapRef.current.getZoom(), 12), essential: true });
+  };
+
   const handleCaptureView = () => {
     const map = mapRef.current;
     if (!map) return;
@@ -153,10 +162,13 @@ const MapStudioModalContent: React.FC<Omit<MapStudioModalProps, 'isOpen'>> = ({ 
           </div>
           <div style={{ position: 'relative', width: '100%', height: '100%' }}>
             <div ref={mapContainerRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
-            <div style={{ position: 'absolute', top: '10px', left: '10px', background: 'rgba(15,23,42,0.88)', color: '#fff', padding: '5px 10px', borderRadius: '4px', fontSize: '11px', display: 'flex', alignItems: 'center', gap: '8px', zIndex: 10 }}>
-              <Crosshair size={12} color="var(--accent)" />
-              <span>{newFeatureType === 'Point' ? `Point [${cursorPos[0].toFixed(3)}, ${cursorPos[1].toFixed(3)}]` : `Sommets : ${draftVertices.length}`}</span>
-              {draftVertices.length > 0 && (<button className="btn btn-ghost btn-xs" style={{ color: '#f87171', padding: '0 4px', height: '18px' }} onClick={() => setDraftVertices([])} title="Effacer"><RotateCcw size={11} /></button>)}
+            <div style={{ position: 'absolute', top: '10px', left: '10px', zIndex: 20, display: 'flex', flexDirection: 'column', gap: '6px', alignItems: 'flex-start' }}>
+              <GeocoderSearch onSelectPlace={handleSelectPlace} />
+              <div style={{ background: 'rgba(15,23,42,0.88)', color: '#fff', padding: '5px 10px', borderRadius: '4px', fontSize: '11px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Crosshair size={12} color="var(--accent)" />
+                <span>{newFeatureType === 'Point' ? `Point [${cursorPos[0].toFixed(3)}, ${cursorPos[1].toFixed(3)}]` : `Sommets : ${draftVertices.length}`}</span>
+                {draftVertices.length > 0 && (<button className="btn btn-ghost btn-xs" style={{ color: '#f87171', padding: '0 4px', height: '18px' }} onClick={() => setDraftVertices([])} title="Effacer"><RotateCcw size={11} /></button>)}
+              </div>
             </div>
             <button className="btn btn-primary btn-xs" style={{ position: 'absolute', bottom: '12px', right: '12px', zIndex: 10 }} onClick={handleCaptureView}>
               <Camera size={13} style={{ marginRight: '4px' }} /> Capturer cette vue
