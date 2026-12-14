@@ -3,13 +3,19 @@
  *
  * Barre courte : Modifier contenu, Remplacer type (palette), Style, Lier,
  * Agrandir/Réduire, Dupliquer, Supprimer.
+ *
+ * La barre est rendue dans un portail (document.body) et positionnée selon sa taille réelle
+ * pour rester entièrement visible, quel que soit l'emplacement du bloc (colonne de droite, haut, bas).
  */
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useLayoutEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Block, BlockType, ProjectMode } from '../../types/project';
 import { getAvailableCatalogItems, BlockCatalogItem } from '../../core/blockCatalog';
 import { EmptyCellMenu } from './EmptyCellMenu';
 import { ArrowRight, ArrowLeft, ArrowUp, ArrowDown, Copy, Trash2, Link2, Sliders, Edit3, RefreshCw, RotateCcw } from 'lucide-react';
+
+const BAR_GAP = 4, EDGE_PAD = 8, TOP_SAFE = 64;
 
 interface BlockContextMenuProps {
   block: Block;
@@ -42,19 +48,58 @@ export const BlockContextMenu: React.FC<BlockContextMenuProps> = ({
 }) => {
   const [isReplacePaletteOpen, setIsReplacePaletteOpen] = useState(false);
   const replaceBtnRef = useRef<HTMLButtonElement | null>(null);
+  const anchorRef = useRef<HTMLSpanElement | null>(null);
+  const barRef = useRef<HTMLDivElement | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const availableItems = customItems || getAvailableCatalogItems(mode);
 
-  return (
+  useLayoutEffect(() => {
+    const place = () => {
+      const host = anchorRef.current?.parentElement;
+      const bar = barRef.current;
+      if (!host || !bar) return;
+      const r = host.getBoundingClientRect();
+      const w = bar.offsetWidth, h = bar.offsetHeight;
+      const vw = window.innerWidth, vh = window.innerHeight;
+      let left = r.left;
+      if (left + w > vw - EDGE_PAD) left = r.right - w;
+      left = Math.max(EDGE_PAD, Math.min(left, vw - w - EDGE_PAD));
+      let top = r.top - h - BAR_GAP;
+      if (top < TOP_SAFE) top = r.bottom + BAR_GAP;
+      if (top + h > vh - EDGE_PAD) top = Math.max(TOP_SAFE, vh - h - EDGE_PAD);
+      setPos((p) => (p && Math.abs(p.top - top) < 0.5 && Math.abs(p.left - left) < 0.5 ? p : { top, left }));
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(place) : null;
+    if (ro) {
+      if (barRef.current) ro.observe(barRef.current);
+      const host = anchorRef.current?.parentElement;
+      if (host) ro.observe(host);
+    }
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+      if (ro) ro.disconnect();
+    };
+  }, [block.x, block.y, block.w, block.h, block.type, Boolean(block.binding)]);
+
+  const bar = (
     <div
+      ref={barRef}
       className="block-context-menu"
       style={{
-        position: 'absolute',
-        top: '-38px',
-        left: 0,
-        zIndex: 100,
+        position: 'fixed',
+        top: pos ? pos.top : 0,
+        left: pos ? pos.left : 0,
+        visibility: pos ? 'visible' : 'hidden',
+        zIndex: 1300,
         display: 'flex',
+        flexWrap: 'wrap',
         alignItems: 'center',
         gap: '4px',
+        maxWidth: 'calc(100vw - 16px)',
         background: 'var(--surface)',
         border: '1px solid var(--border)',
         borderRadius: 'var(--r)',
@@ -185,5 +230,12 @@ export const BlockContextMenu: React.FC<BlockContextMenuProps> = ({
         {block.w}×{block.h}
       </span>
     </div>
+  );
+
+  return (
+    <>
+      <span ref={anchorRef} aria-hidden="true" style={{ display: 'none' }} />
+      {typeof document === 'undefined' ? bar : createPortal(bar, document.body)}
+    </>
   );
 };
