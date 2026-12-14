@@ -10,7 +10,7 @@ import { BlockVisualOverride, HeroConfig, OutputProfile } from '../../types/them
 import { getGridDimensions, expandBlock, shrinkBlock, shrinkBlockFromDirection, duplicateBlock, deleteBlock, addBlock } from '../../core/grid';
 import { resolveBrochureDimensions } from '../../core/pdfPageFormats';
 import { convertBlockTypePreservingContent } from '../../core/blockCatalog';
-import { collectAttachedHeroNavBlocks, getDisabledTypesForCell, isCellAttachedBelowHero, resolveHeroNavLabel } from '../../core/heroNavBlocks';
+import { collectAttachedHeroNavBlocks, getDisabledTypesForCell, getHeroExtraRows, isCellAttachedBelowHero, resolveHeroNavLabel } from '../../core/heroNavBlocks';
 import { resolveVisualStyle } from '../../core/themeResolver';
 import { HeroSection } from './HeroSection';
 import { HeroNavPreviewBar } from './HeroNavPreviewBar';
@@ -116,6 +116,7 @@ export const PageGrid: React.FC<PageGridProps> = ({
   const heroBottomNode = attachedHeroNav.length > 0 ? <HeroNavPreviewBar navBlocks={attachedHeroNav} visualStyle={pageStyle} pages={story?.pages} curIdx={curPageIdx} /> : undefined;
   const visibleBlocks = blocks.filter((b) => !attachedNavIds.has(b.id) && !(hideHeroBlocks && hero?.enabled && b.type === 'title' && b.y === 0));
   const rowShift = !isEditable && (hideHeroBlocks || attachedNavIds.size > 0) && visibleBlocks.length > 0 ? Math.min(...visibleBlocks.map((b) => b.y)) : 0;
+  const heroExt = !isEditable && !hideHeroBlocks && effectiveMode !== 'brochure' ? getHeroExtraRows(blocks, hero) : null;
 
   return (
     <div
@@ -152,8 +153,9 @@ export const PageGrid: React.FC<PageGridProps> = ({
           const bStyle = resolveVisualStyle(story, page, b, effectiveProfile);
           const editorOutline = isEditable ? (isSelected ? '2px solid var(--accent)' : bStyle.showEditorGuide ? '1px dashed rgba(148, 163, 184, 0.55)' : 'none') : 'none';
 
+          const extraRows = heroExt && heroExt.heroId === b.id ? heroExt.extraRows : 0;
           const gCol = isResp && viewportWidthPx && viewportWidthPx <= 480 ? '1 / -1' : isResp && viewportWidthPx && viewportWidthPx <= 820 ? 'span 2 / span 2' : `${b.x + 1} / span ${b.w}`;
-          const gRow = isResp && viewportWidthPx && viewportWidthPx <= 820 ? 'auto' : `${Math.max(0, b.y - rowShift) + 1} / span ${b.h}`;
+          const gRow = isResp && viewportWidthPx && viewportWidthPx <= 820 ? 'auto' : `${Math.max(0, b.y - rowShift) + 1} / span ${b.h + extraRows}`;
 
           return (
             <div

@@ -11,7 +11,7 @@ import { sanitizeHTML, escapeAttr, sanitizeSafeUrl, clampInt } from './sanitize'
 import { resolveVisualStyle, hexToRgba, isDarkColor } from './themeResolver';
 import { renderPublishedHeroHTML } from './heroRenderer';
 import { isHeroMenuSlidesMode } from './heroMenuNav';
-import { collectAttachedHeroNavBlocks, renderHeroIntegratedNavHtml } from './heroNavBlocks';
+import { collectAttachedHeroNavBlocks, getHeroExtraRows, renderHeroIntegratedNavHtml } from './heroNavBlocks';
 import { resolveHeroCartoucheStyle, renderHeroCartoucheInnerHtml } from './heroCartouche';
 import { formatExternalCitationHtml, mergeHeroCredits } from './mediaCitation';
 import { parseVideoEmbedUrl } from './videoEmbed';
@@ -48,13 +48,13 @@ export function renderPublishedBlockHTML(
   story?: Partial<StoryMap> | null,
   page?: Partial<Page> | null,
   outputProfile: OutputProfile = 'web-interactive',
-  attachedHeroNavHtml = '', rowShift = 0
+  attachedHeroNavHtml = '', rowShift = 0, extraRows = 0
 ): string {
   const safeId = escapeAttr(b.id || 'blk');
   const colStart = clampInt(b.x, 0, 24, 0) + 1;
   const rowStart = Math.max(0, clampInt(b.y, 0, 24, 0) - rowShift) + 1;
   const colSpan = clampInt(b.w, 1, 24, 1);
-  const rowSpan = clampInt(b.h, 1, 24, 1);
+  const rowSpan = clampInt(b.h, 1, 24, 1) + extraRows;
   const vStyle = resolveVisualStyle(story, page, b, outputProfile);
   const effectiveAccent = vStyle.accentColor || safeAccent;
   const isDark = isDarkColor(vStyle.surfaceBackground || vStyle.pageBackground);
@@ -171,7 +171,8 @@ export function renderPublishedPageHTML(page: Page, pIdx: number, fallbackFormat
   const heroHtml = !skipTopHero && heroConfig && !hasTitle ? renderPublishedHeroHTML(heroConfig, page.title || story?.title || '', story?.subtitle || '', story?.brand?.logo || '', outputProfile, `p${pIdx}`, undefined, integratedNavHtml) : '';
   const visibleBlocks = (page.blocks || []).filter((b) => !attachedIds.has(b.id) && !(skipTopHero && b.type === 'title' && clampInt(b.y, 0, 24, 0) === 0));
   const rowShift = isWeb && (skipTopHero || attachedIds.size > 0) && visibleBlocks.length > 0 ? Math.min(...visibleBlocks.map((b) => clampInt(b.y, 0, 24, 0))) : 0;
-  const blocksHtml = visibleBlocks.map((b) => renderPublishedBlockHTML(b, safeAccent, story, page, outputProfile, b.type === 'title' ? integratedNavHtml : '', rowShift)).join('\n');
+  const heroExt = isWeb && !skipTopHero ? getHeroExtraRows(page.blocks || [], heroConfig) : null;
+  const blocksHtml = visibleBlocks.map((b) => renderPublishedBlockHTML(b, safeAccent, story, page, outputProfile, b.type === 'title' ? integratedNavHtml : '', rowShift, heroExt && heroExt.heroId === b.id ? heroExt.extraRows : 0)).join('\n');
   const safePageTitle = escapeAttr(page.title || `Page ${pIdx + 1}`);
   const pageInlineCss = isWeb
     ? `padding:clamp(14px, 2.2vw, 32px);background:${escapeAttr(pageStyle.pageBackground)};color:${escapeAttr(pageStyle.textColor)};font-family:${escapeAttr(pageStyle.bodyFont)},sans-serif;width:100%;min-height:${isHeroMenuSlidesMode(story) ? 'auto' : '100vh'};box-sizing:border-box;`
