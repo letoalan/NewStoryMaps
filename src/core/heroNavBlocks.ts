@@ -64,6 +64,29 @@ export function collectAttachedHeroNavBlocks(blocks: Block[], hero?: HeroConfig 
     .sort((a, b) => (a.y !== b.y ? a.y - b.y : a.x - b.x));
 }
 
+/**
+ * Nombre de rangées libérées par les boutons intégrés que le bloc Hero (`title`) peut absorber.
+ * Seules les rangées contiguës sous le Hero, sans autre bloc dans ses colonnes, sont comptées.
+ */
+export function getHeroExtraRows(blocks: Block[], hero?: HeroConfig | null): { heroId: string; extraRows: number } | null {
+  if (!hero?.enabled) return null;
+  const heroBlock = blocks.find((b) => b.type === 'title');
+  const attached = collectAttachedHeroNavBlocks(blocks, hero);
+  if (!heroBlock || attached.length === 0) return null;
+  const attachedIds = new Set(attached.map((n) => n.id));
+  const others = blocks.filter((b) => b.id !== heroBlock.id && !attachedIds.has(b.id));
+  const navRows = new Set<number>();
+  attached.forEach((n) => { for (let dy = 0; dy < n.h; dy++) navRows.add(n.y + dy); });
+  const x0 = heroBlock.x, x1 = heroBlock.x + heroBlock.w;
+  let extra = 0;
+  for (let y = heroBlock.y + heroBlock.h; navRows.has(y); y++) {
+    const blocked = others.some((b) => b.y <= y && y < b.y + b.h && b.x < x1 && b.x + b.w > x0);
+    if (blocked) break;
+    extra++;
+  }
+  return { heroId: heroBlock.id, extraRows: extra };
+}
+
 const DEFAULT_LABEL_RE = /^(bouton d[’']action|action|page|page \d+)?$/i;
 
 /** Libellé effectif : un libellé par défaut/vide d'un bouton « Aller à une page » prend le titre de la page cible */
