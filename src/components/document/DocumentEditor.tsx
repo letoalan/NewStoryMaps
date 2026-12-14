@@ -19,7 +19,18 @@ import { ShareModal } from '../dialogs/ShareModal';
 import { BrochureModal } from '../dialogs/BrochureModal';
 import { WebFinalizerModal } from '../dialogs/WebFinalizerModal';
 import { SettingsModal } from '../dialogs/SettingsModal';
-import { ArrowLeft, Save, Plus, Trash2, ChevronLeft, ChevronRight, FileText, Check, AlertCircle, Map, Play, Share2, Printer, Palette, LayoutTemplate, Undo2, Redo2, Globe } from 'lucide-react';
+import { ArrowLeft, Save, Plus, Trash2, ChevronLeft, ChevronRight, FileText, Check, AlertCircle, Map, Play, Share2, Printer, Palette, LayoutTemplate, Undo2, Redo2, Globe, ArrowUp, ArrowDown } from 'lucide-react';
+
+const remapPageTargets = (blocks: Block[], mapIdx: (oldIdx: number) => number): Block[] =>
+  blocks.map((b) => {
+    const trig = (b.data?.triggerType as string | undefined) || (b.type === 'hero-nav' ? 'page' : '');
+    const act = b.data?.targetPageAction as string | undefined;
+    const t = b.data?.targetPageIndex;
+    if (trig !== 'page' || act === 'next' || act === 'prev' || typeof t !== 'number') return b;
+    return { ...b, data: { ...b.data, targetPageIndex: mapIdx(t) } };
+  });
+
+const DEFAULT_PAGE_TITLE_RE = /^Page \d+$/;
 
 export const DocumentEditor: React.FC<{ onBack: () => void; onPlay?: () => void }> = ({ onBack, onPlay }) => {
   const { story, updateStory, saveStatus, flushSave, undo, redo, canUndo, canRedo } = useStory();
@@ -35,7 +46,7 @@ export const DocumentEditor: React.FC<{ onBack: () => void; onPlay?: () => void 
   const tok = extractProjectThemeTokens(story), isDark = isDarkColor(tok.pageBackground);
   const maps: ProjectMap[] = story.maps && story.maps.length > 0 ? story.maps : [createDefaultProjectMap(undefined, undefined, tok.primaryColor)];
   const pages: Page[] = story.pages && story.pages.length > 0 ? story.pages : [{
-    id: 'page-1', title: 'Page 1',
+    id: 'page-1', title: '',
     layout: { format: story.format || 'a4-portrait', gridColumns: 6, gridRows: 8, marginMm: 15 },
     blocks: [{ id: 'b1', type: 'title', x: 0, y: 0, w: story.hero?.enabled ? getGridDimensions(story.format || 'a4-portrait').cols : 4, h: 1, data: { text: story.title, level: 1 } }],
   }];
@@ -56,7 +67,7 @@ export const DocumentEditor: React.FC<{ onBack: () => void; onPlay?: () => void 
     while (overflow.length > 0) {
       const r = refitBlocksDetailed(overflow, dims.cols, dims.rows);
       if (r.placed.length === 0) break;
-      spillPages.push({ id: `page-${Date.now()}-tpl-${sIdx}`, title: `Page ${pages.length + sIdx} (Suite modèle)`, layout: { format: currentFormat, gridColumns: dims.cols, gridRows: dims.rows, marginMm: dims.marginMm }, blocks: r.placed });
+      spillPages.push({ id: `page-${Date.now()}-tpl-${sIdx}`, title: 'Suite (modèle)', layout: { format: currentFormat, gridColumns: dims.cols, gridRows: dims.rows, marginMm: dims.marginMm }, blocks: r.placed });
       overflow = r.unplaced; sIdx++;
     }
     setPendingTemplateId(null);
@@ -77,7 +88,7 @@ export const DocumentEditor: React.FC<{ onBack: () => void; onPlay?: () => void 
       const spillRes = refitBlocksDetailed(overflowBlocks, dims.cols, dims.rows);
       if (spillRes.placed.length === 0) break;
       spillPages.push({
-        id: `page-${Date.now()}-spill-${spillIdx}`, title: `Page ${pages.length + spillIdx} (Débordement)`,
+        id: `page-${Date.now()}-spill-${spillIdx}`, title: 'Suite (débordement)',
         layout: { format: fmt, gridColumns: dims.cols, gridRows: dims.rows, marginMm: dims.marginMm }, blocks: spillRes.placed,
       });
       overflowBlocks = spillRes.unplaced;
@@ -89,17 +100,42 @@ export const DocumentEditor: React.FC<{ onBack: () => void; onPlay?: () => void 
   const handleAddPage = () => {
     const dims = getGridDimensions(currentFormat);
     const newPage: Page = {
-      id: `page-${Date.now()}`, title: `Page ${pages.length + 1}`,
+      id: `page-${Date.now()}`, title: '',
       layout: { format: currentFormat, gridColumns: dims.cols, gridRows: dims.rows, marginMm: dims.marginMm }, blocks: [],
     };
     updateStory({ pages: [...pages, newPage] });
     setCurrentPageIndex(pages.length);
   };
 
+  const handleMovePage = (from: number, to: number) => {
+    if (from === to || to < 0 || to >= pages.length) return;
+    const order = pages.map((_, i) => i);
+    const [moved] = order.splice(from, 1);
+    order.splice(to, 0, moved);
+    const remap = new Map<number, number>();
+    order.forEach((oldIdx, newIdx) => { remap.set(oldIdx, newIdx); });
+    const next: Page[] = order.map((oldIdx) => {
+      const p = pages[oldIdx];
+      return {
+        ...p,
+        title: DEFAULT_PAGE_TITLE_RE.test((p.title || '').trim()) ? '' : p.title,
+        blocks: remapPageTargets(p.blocks || [], (t) => remap.get(t) ?? t),
+      };
+    });
+    setPendingTemplateId(null);
+    updateStory({ pages: next });
+    setCurrentPageIndex(to);
+  };
+
   const handleDeletePage = () => {
     if (pages.length <= 1) return;
-    updateStory({ pages: pages.filter((_, idx) => idx !== safeIndex) });
-    setCurrentPageIndex(Math.max(0, safeIndex - 1));
+    const del = safeIndex;
+    const mapIdx = (t: number) => (t === del ? Math.max(0, del - 1) : t > del ? t - 1 : t);
+    const next: Page[] = pages
+      .filter((_, idx) => idx !== del)
+      .map((p) => ({ ...p, blocks: remapPageTargets(p.blocks || [], mapIdx) }));
+    updateStory({ pages: next });
+    setCurrentPageIndex(Math.max(0, del - 1));
   };
   const handleSaveBinding = (blockId: string, binding?: NarrativeBinding) => {
     updateStory({ pages: pages.map((page) => ({ ...page, blocks: page.blocks.map((b) => (b.id === blockId ? { ...b, binding } : b)) })) });
@@ -138,7 +174,14 @@ export const DocumentEditor: React.FC<{ onBack: () => void; onPlay?: () => void 
             <button type="button" className="btn btn-ghost btn-icon btn-xs" disabled={!canRedo} onClick={redo} title="Rétablir (Ctrl+Y)"><Redo2 size={14} /></button>
           </div>
           <button className="btn btn-ghost" onClick={handleAddPage}><Plus size={14} /> <span>Page</span></button>
-          {pages.length > 1 && <button className="btn btn-ghost btn-danger" onClick={handleDeletePage}><Trash2 size={14} /></button>}
+          {pages.length > 1 && (<>
+            <button type="button" className="btn btn-ghost btn-icon" disabled={safeIndex <= 0} onClick={() => handleMovePage(safeIndex, safeIndex - 1)} title="Monter la page"><ArrowUp size={14} /></button>
+            <button type="button" className="btn btn-ghost btn-icon" disabled={safeIndex >= pages.length - 1} onClick={() => handleMovePage(safeIndex, safeIndex + 1)} title="Descendre la page"><ArrowDown size={14} /></button>
+            <select className="input" aria-label="Déplacer la page vers la position" value={safeIndex} onChange={(e) => handleMovePage(safeIndex, Number(e.target.value))} title="Déplacer la page vers la position…" style={{ height: '30px', fontSize: '12px', padding: '0 6px' }}>
+              {pages.map((p, i) => <option key={p.id} value={i}>Position {i + 1}</option>)}
+            </select>
+            <button className="btn btn-ghost btn-danger" onClick={handleDeletePage}><Trash2 size={14} /></button>
+          </>)}
           {story.mode === 'brochure' ? (
             <BrochureFormatBar pdfConfig={story.pdfPageConfig || { preset: 'a4', orientation: currentFormat === 'a4-landscape' ? 'landscape' : 'portrait', marginMm: displayedPage.layout.marginMm ?? 15 }} onChange={(next) => updateStory(buildBrochurePdfStoryPatch(pages, next))} />
           ) : (<>
