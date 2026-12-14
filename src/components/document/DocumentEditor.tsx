@@ -112,14 +112,14 @@ export const DocumentEditor: React.FC<{ onBack: () => void; onPlay?: () => void 
     const order = pages.map((_, i) => i);
     const [moved] = order.splice(from, 1);
     order.splice(to, 0, moved);
-    const remap = new Map<number, number>();
-    order.forEach((oldIdx, newIdx) => { remap.set(oldIdx, newIdx); });
+    const remap: number[] = [];
+    order.forEach((oldIdx, newIdx) => { remap[oldIdx] = newIdx; });
     const next: Page[] = order.map((oldIdx) => {
       const p = pages[oldIdx];
       return {
         ...p,
         title: DEFAULT_PAGE_TITLE_RE.test((p.title || '').trim()) ? '' : p.title,
-        blocks: remapPageTargets(p.blocks || [], (t) => remap.get(t) ?? t),
+        blocks: remapPageTargets(p.blocks || [], (t) => remap[t] ?? t),
       };
     });
     setPendingTemplateId(null);
